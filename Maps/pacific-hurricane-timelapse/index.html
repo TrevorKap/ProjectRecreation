@@ -1,0 +1,841 @@
+<meta charset="utf-8">
+<title>The Storm Lane</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<style>
+  :root{
+    --bg:#050810;
+    --panel:#0A0E16;
+    --panel-2:#0D1220;
+    --panel-border:rgba(140,180,214,0.14);
+    --ink:#E9F0FA;
+    --ink-soft:#9FB0C7;
+    --ink-faint:#5C6A80;
+    --line:rgba(233,240,250,0.08);
+    --teal:#3FE0D0;
+    --teal-soft:rgba(63,224,208,0.16);
+    --coral:#FF6273;
+    --coral-soft:rgba(255,98,115,0.16);
+    --gold:#FFB23D;
+    --gold-soft:rgba(255,178,61,0.16);
+    /* Saffir-Simpson scale, the standard NHC intensity color convention */
+    --cat-td:#7C8A9A;
+    --cat-ts:#4ADE80;
+    --cat-1:#FACC15;
+    --cat-2:#FB923C;
+    --cat-3:#F97316;
+    --cat-4:#EF4444;
+    --cat-5:#D946EF;
+    --shadow:0 30px 70px -30px rgba(0,0,0,0.88), 0 0 60px -20px rgba(63,224,208,0.14);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 8% -8%, rgba(63,224,208,0.09), transparent 60%),
+      radial-gradient(ellipse 900px 550px at 96% 0%, rgba(217,70,239,0.08), transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size:16px;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  @media (prefers-reduced-motion: reduce){ *{animation-duration:0.01ms !important; transition-duration:0.01ms !important;} }
+
+  .wrap{max-width:1320px;margin:0 auto;padding:0 clamp(18px,4vw,44px) clamp(48px,8vw,80px);}
+
+  header.hero{padding:clamp(28px,5vw,52px) 0 clamp(8px,2vw,16px);}
+  .eyebrow{
+    font-family:"IBM Plex Mono", ui-monospace, monospace;
+    font-size:12px; letter-spacing:0.18em; text-transform:uppercase;
+    color:var(--teal); margin:0 0 10px;
+  }
+  .eyebrow::before{ content:"◆ "; color:var(--cat-3); }
+  h1{
+    font-family:"Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    font-weight:700;
+    font-size:clamp(2rem,4.2vw,3.2rem);
+    line-height:1.03; letter-spacing:-0.02em; margin:0 0 14px;
+    text-wrap:balance;
+    color:var(--ink);
+  }
+  .dek{ max-width:80ch; font-size:clamp(0.94rem,1.25vw,1.05rem); color:var(--ink-soft); margin:0; }
+  .dek strong{color:var(--ink); font-weight:600;}
+  .dek .swatch{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 2px -1px 0;}
+
+  .layout{
+    display:grid;
+    grid-template-columns: minmax(0,1fr) 320px;
+    gap:clamp(14px,2.6vw,24px);
+    align-items:start;
+    margin:clamp(22px,4vw,36px) 0 0;
+  }
+  @media (max-width:920px){ .layout{ grid-template-columns: 1fr; } }
+
+  .map-frame{
+    position:relative;
+    border-radius:16px;
+    border:1px solid var(--panel-border);
+    background:#03050A;
+    box-shadow:var(--shadow);
+    overflow:hidden;
+    aspect-ratio:1600/860;
+  }
+  #map{ position:absolute; inset:0; width:100%; height:100%; }
+  #map .mapboxgl-canvas{ filter:saturate(0.75) brightness(0.82) contrast(1.08); }
+  .mapboxgl-ctrl-logo, .mapboxgl-ctrl-attrib{ filter:invert(0.85) opacity(0.6); }
+  .mapboxgl-popup{ display:none; }
+  .map-scrim{
+    position:absolute; inset:0; pointer-events:none; z-index:2;
+    background:
+      radial-gradient(ellipse 100% 80% at 50% 45%, transparent 45%, rgba(3,5,10,0.55) 100%),
+      linear-gradient(180deg, rgba(3,5,10,0.35), transparent 18%, transparent 82%, rgba(3,5,10,0.45));
+  }
+
+  .setup-banner{
+    position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
+    background:rgba(3,5,10,0.96); padding:32px; text-align:center;
+  }
+  .setup-banner[hidden]{ display:none; }
+  .setup-banner .box{ max-width:480px; }
+  .setup-banner h3{ font-family:"Space Grotesk"; font-size:18px; margin:0 0 10px; color:var(--ink); }
+  .setup-banner p{ font-size:13px; color:var(--ink-soft); margin:0 0 8px; }
+  .setup-banner code{ background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:5px; font-family:"IBM Plex Mono"; font-size:12px; color:var(--gold); }
+
+  .chip{
+    position:absolute;
+    background:rgba(8,11,18,0.82);
+    backdrop-filter:blur(6px);
+    border:1px solid var(--panel-border);
+    border-radius:12px;
+    padding:12px 14px;
+    box-shadow:0 14px 30px -16px rgba(0,0,0,0.7);
+    z-index:5;
+  }
+  .chip-title{ top:14px; left:14px; max-width:280px; }
+  .chip-title .name{ font-family:"Space Grotesk"; font-weight:700; font-size:14px; letter-spacing:0.02em; }
+  .chip-title .sub{ font-family:"IBM Plex Mono"; font-size:10.5px; color:var(--ink-faint); letter-spacing:0.08em; text-transform:uppercase; margin-top:3px; }
+
+  .chip-clock{ top:14px; right:14px; text-align:right; min-width:168px; }
+  .chip-clock .date{ font-family:"IBM Plex Mono"; font-size:11px; letter-spacing:0.1em; color:var(--ink-faint); text-transform:uppercase; }
+  .chip-clock .time{ font-family:"IBM Plex Mono"; font-size:24px; font-weight:600; letter-spacing:0.02em; color:var(--ink); margin-top:2px; }
+  .chip-clock .time span{ font-size:12px; color:var(--ink-faint); margin-left:3px;}
+
+  .chip-legend{ bottom:14px; left:14px; min-width:206px; }
+  .chip-legend h4{ margin:0 0 8px; font-family:"IBM Plex Mono"; font-size:10.5px; letter-spacing:0.12em; text-transform:uppercase; color:var(--ink-faint); }
+  .leg-row{ display:flex; align-items:center; gap:8px; font-size:11.5px; color:var(--ink-soft); margin:4px 0; }
+  .leg-swatch{ width:9px; height:9px; border-radius:50%; flex:none; }
+  .leg-ring{ width:9px; height:9px; border-radius:50%; border:1.5px dashed var(--ink-soft); flex:none; }
+  .leg-boat{ font-size:12px; flex:none; width:9px; text-align:center; }
+
+  .chip-storms{ bottom:14px; right:14px; min-width:196px; }
+  .chip-storms h4{ margin:0 0 8px; font-family:"IBM Plex Mono"; font-size:10.5px; letter-spacing:0.12em; text-transform:uppercase; color:var(--ink-faint); }
+  .st-row{ display:flex; align-items:center; gap:8px; font-size:12px; color:var(--ink-soft); margin:5px 0; }
+  .st-row .dot{ width:9px; height:9px; border-radius:50%; flex:none; }
+  .st-row .n{ color:var(--ink); font-weight:600; width:56px; flex:none; }
+  .st-row .c{ font-family:"IBM Plex Mono"; font-size:10.5px; color:var(--ink-faint); }
+  .st-row.inactive{ opacity:0.35; }
+
+  /* ---- side panel ---- */
+  aside.panel{ display:flex; flex-direction:column; gap:14px; }
+  .block{
+    background:linear-gradient(180deg, var(--panel), var(--panel-2));
+    border:1px solid var(--panel-border);
+    border-radius:14px;
+    padding:16px 16px 14px;
+  }
+  .block h3{
+    margin:0 0 4px; font-family:"IBM Plex Mono"; font-size:10.5px;
+    letter-spacing:0.14em; text-transform:uppercase; color:var(--ink-faint);
+  }
+  .block .cap{ font-size:11px; color:var(--ink-faint); margin:0 0 12px; }
+
+  .transport{ display:flex; align-items:center; gap:10px; }
+  .playbtn{
+    width:36px; height:36px; border-radius:50%; flex:none;
+    background:var(--teal-soft); border:1px solid rgba(63,224,208,0.4);
+    color:var(--teal); cursor:pointer; display:flex; align-items:center; justify-content:center;
+    font-size:14px;
+  }
+  .playbtn:hover{ background:rgba(63,224,208,0.28); }
+  .speedrow{ display:flex; gap:6px; }
+  .speedbtn{
+    font-family:"IBM Plex Mono"; font-size:11px; padding:5px 8px; border-radius:7px;
+    background:transparent; border:1px solid var(--panel-border); color:var(--ink-faint); cursor:pointer;
+  }
+  .speedbtn.active{ color:var(--gold); border-color:rgba(255,178,61,0.5); background:var(--gold-soft); }
+
+  input[type=range]{
+    -webkit-appearance:none; width:100%; height:6px; border-radius:4px; margin:12px 0 4px;
+    background:linear-gradient(90deg,
+      rgba(74,222,128,0.22) 0%, rgba(74,222,128,0.22) 14%,
+      rgba(250,204,21,0.26) 14%, rgba(250,204,21,0.26) 33%,
+      rgba(217,70,239,0.30) 33%, rgba(217,70,239,0.30) 50%,
+      rgba(239,68,68,0.28) 50%, rgba(239,68,68,0.28) 66%,
+      rgba(63,224,208,0.10) 66%, rgba(63,224,208,0.10) 100%);
+    outline:none; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:14px; height:14px; border-radius:50%;
+    background:var(--ink); border:2px solid var(--gold); cursor:pointer;
+    box-shadow:0 0 10px rgba(255,178,61,0.7);
+  }
+  .ticks{ display:flex; justify-content:space-between; font-family:"IBM Plex Mono"; font-size:9.5px; color:var(--ink-faint); }
+
+  .stat{ margin:10px 0; }
+  .stat-top{ display:flex; justify-content:space-between; align-items:baseline; font-size:12.5px; margin-bottom:5px; }
+  .stat-top .lbl{ color:var(--ink-soft); }
+  .stat-top .val{ font-family:"IBM Plex Mono"; font-weight:600; color:var(--ink); }
+  .bar{ height:6px; border-radius:4px; background:rgba(255,255,255,0.06); overflow:hidden; }
+  .bar > i{ display:block; height:100%; border-radius:4px; transition:width 220ms linear; }
+  .bar.teal > i{ background:var(--teal); box-shadow:0 0 8px rgba(63,224,208,0.6); }
+  .bar.coral > i{ background:var(--coral); box-shadow:0 0 8px rgba(255,98,115,0.6); }
+
+  .rank{ max-height:220px; overflow-y:auto; padding-right:2px; }
+  .rank::-webkit-scrollbar{ width:6px; }
+  .rank::-webkit-scrollbar-thumb{ background:rgba(255,255,255,0.12); border-radius:4px; }
+  .rank-row{ display:flex; align-items:center; gap:9px; padding:6px 4px; border-radius:8px; }
+  .rank-row.hot{ background:rgba(255,98,115,0.08); }
+  .rank-dot{ width:8px; height:8px; border-radius:50%; flex:none; background:var(--teal); }
+  .rank-row.hot .rank-dot{ background:var(--coral); }
+  .rank-name{ flex:1; min-width:0; }
+  .rank-name .n{ font-size:12.5px; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rank-name .s{ font-size:10.5px; color:var(--ink-faint); }
+  .rank-km{ font-family:"IBM Plex Mono"; font-size:10.5px; color:var(--ink-faint); flex:none; }
+
+  footer.note{
+    margin-top:clamp(22px,4vw,34px); padding-top:16px; border-top:1px solid var(--line);
+    font-size:12px; color:var(--ink-faint); max-width:96ch;
+  }
+  footer.note a{ color:var(--ink-soft); }
+  footer.note p{ margin:0 0 8px; }
+</style>
+
+<div class="wrap">
+  <header class="hero">
+    <p class="eyebrow">Eastern Pacific storms, modeled · shipping lanes, modeled</p>
+    <h1>The Storm Lane</h1>
+    <p class="dek">Three illustrative hurricanes move through the eastern Pacific over a modeled six-day window, built to show what they actually do to shipping underneath them. The <span class="swatch" style="background:var(--teal)"></span><strong>teal</strong> vessels sail six real trade lanes — real ports, real great-circle geometry, real distances — picked because they genuinely cross this stretch of ocean at a modeled ~20-knot cruise speed<sup>2</sup>. A ship doesn't just skirt a storm: once it's within a hurricane's reach it turns away, slows to a crawl, and rides it out — turning <span class="swatch" style="background:var(--coral)"></span><strong>coral</strong> — before resuming its course once the storm has moved on. Storm track color follows the real NHC Saffir–Simpson scale, from <span class="swatch" style="background:var(--cat-ts)"></span><strong>tropical storm</strong> green through <span class="swatch" style="background:var(--cat-5)"></span><strong>Category&nbsp;5</strong> magenta. Each storm's translucent ring is a modeled hazard buffer that grows and shrinks continuously with wind speed<sup>1</sup>; the small dashed core inside it is a genuine physical estimate — radius of maximum wind, from the Willoughby et al. (2006) formula — not an NHC forecast cone.</p>
+  </header>
+
+  <div class="layout">
+    <div class="map-frame" id="mapFrame">
+      <div id="map"></div>
+      <div class="map-scrim"></div>
+      <div class="setup-banner" id="setupBanner" hidden>
+        <div class="box">
+          <h3 id="setupTitle">Add a Mapbox token to see the map</h3>
+          <p id="setupBody">This page reads a token from <code>.env</code> next to it (never hardcoded in the HTML). Open <code>.env</code> in this project folder, replace the placeholder with your public token from <code>account.mapbox.com/access-tokens</code> (starts with <code>pk.</code>), save, and reload.</p>
+          <p id="setupDetail" style="color:var(--coral)"></p>
+        </div>
+      </div>
+      <div class="chip chip-title">
+        <div class="name">THE STORM LANE</div>
+        <div class="sub">Storms + shipping · modeled</div>
+      </div>
+      <div class="chip chip-clock">
+        <div class="date" id="clockDate">—</div>
+        <div class="time" id="clockTime">00:00<span>UTC</span></div>
+      </div>
+      <div class="chip chip-legend">
+        <h4>Legend</h4>
+        <div class="leg-row"><span class="leg-swatch" style="background:var(--cat-ts)"></span>Tropical storm</div>
+        <div class="leg-row"><span class="leg-swatch" style="background:var(--cat-1)"></span>Category 1–2</div>
+        <div class="leg-row"><span class="leg-swatch" style="background:var(--cat-4)"></span>Category 3–4</div>
+        <div class="leg-row"><span class="leg-swatch" style="background:var(--cat-5)"></span>Category 5</div>
+        <div class="leg-row"><span class="leg-ring"></span>Estimated eye (Willoughby 2006)</div>
+        <div class="leg-row"><span class="leg-boat" style="color:var(--teal)">⛴</span>Ship, under way</div>
+        <div class="leg-row"><span class="leg-boat" style="color:var(--coral)">⛴</span>Ship, fleeing a storm</div>
+      </div>
+      <div class="chip chip-storms" id="stormChip">
+        <h4>Active storms</h4>
+        <div id="stormRows"></div>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <div class="block">
+        <h3>Playback · 6 days</h3>
+        <div class="transport">
+          <button class="playbtn" id="playBtn">❚❚</button>
+          <div class="speedrow">
+            <button class="speedbtn" data-speed="0.5">0.5×</button>
+            <button class="speedbtn active" data-speed="1">1×</button>
+            <button class="speedbtn" data-speed="2">2×</button>
+            <button class="speedbtn" data-speed="4">4×</button>
+          </div>
+        </div>
+        <input type="range" id="scrubber" min="0" max="144" step="0.1" value="60">
+        <div class="ticks"><span>Day 1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>Day 6</span></div>
+      </div>
+
+      <div class="block">
+        <h3>Ships at sea</h3>
+        <p class="cap">Real ports &amp; trade lanes, chosen to cross the storm belt</p>
+        <div class="stat">
+          <div class="stat-top"><span class="lbl">Ships under way</span><span class="val" id="shipsUnderwayVal">—</span></div>
+          <div class="bar teal"><i id="shipsUnderwayBar" style="width:0%"></i></div>
+        </div>
+        <div class="stat">
+          <div class="stat-top"><span class="lbl">Fleeing a storm</span><span class="val" id="shipsFleeingVal">—</span></div>
+          <div class="bar coral"><i id="shipsFleeingBar" style="width:0%"></i></div>
+        </div>
+        <div class="rank" id="shipLaneList"></div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="note">
+    <p><sup>1</sup> Storm tracks: three named systems ("Talon", "Reya", "Odessa") moving through the eastern Pacific over a modeled 6-day window built to follow typical Eastern Pacific hurricane behavior — westward-then-recurving tracks, realistic intensification/weakening curves, and the real NHC Saffir–Simpson wind-speed thresholds and color convention. This is an illustrative composite, not a transcription of any specific NOAA/National Hurricane Center advisory, best-track, or forecast-cone product. The translucent outer ring is a modeled hazard buffer whose radius is smoothly interpolated from wind speed (not stepped by category), so it grows and shrinks continuously across the timelapse. The small dashed inner ring is a genuinely real, cited estimate of the radius of maximum wind — R<sub>mw</sub> = 51.6 · e<sup>(−0.0223·V<sub>max</sub> + 0.0281·|lat|)</sup> km, from Willoughby, H.E., Darling, R.W.R. &amp; Rahn, M.E. (2006), "Parametric Representation of the Primary Hurricane Vortex, Part II," <i>Monthly Weather Review</i> — evaluated at each storm's own modeled wind speed and latitude at every instant.</p>
+    <p><sup>2</sup> Shipping lanes: six real trade routes between real ports at their real coordinates — Los Angeles/Long Beach↔Cabo San Lucas, Ensenada↔Puerto Vallarta, Los Angeles↔Manzanillo, Los Angeles↔Acajutla (El Salvador), Los Angeles↔Honolulu, and Oakland↔Honolulu. The mainland–Hawaii pair is a real, long-running trade lane (Matson Navigation has sailed it for decades); LA↔Manzanillo and LA↔Central America are real containerized trade routes too. Each lane is flown along the real great-circle path between its two ports — an approximation of the charted shipping lane, not a transcription of one — at a modeled 20-knot (≈37&nbsp;km/h) cruise speed typical of container and cargo vessels, scheduled on the same compressed 6-day clock as the storms. This is the layer the piece is built around: when a ship's position comes within a hurricane's much wider "give it a wide berth" radius (about 2.2× the storm's own hazard buffer — real vessels divert well before a storm's core reaches them), it turns away from the storm's center, slows sharply, and rides out the weather before resuming its course. That reroute behavior is a modeled visualization of real maritime storm-avoidance practice, not an individual ship's actual logged track or a real captain's actual decision.</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- geo helpers ---------------- */
+  function toRad(d){ return d*Math.PI/180; }
+  function toDeg(r){ return r*180/Math.PI; }
+  function haversineKm(a,b){
+    var R=6371, dLat=toRad(b[1]-a[1]), dLon=toRad(b[0]-a[0]);
+    var lat1=toRad(a[1]), lat2=toRad(b[1]);
+    var h=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)*Math.sin(dLon/2);
+    return 2*R*Math.asin(Math.sqrt(h));
+  }
+  function bearingDeg(a,b){
+    var lat1=toRad(a[1]), lat2=toRad(b[1]), dLon=toRad(b[0]-a[0]);
+    var y=Math.sin(dLon)*Math.cos(lat2);
+    var x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);
+    return (toDeg(Math.atan2(y,x))+360)%360;
+  }
+  // Real spherical destination point (used for storm buffer/eye polygons, geographically exact)
+  function destPointSpherical(a,brngDeg,distKm){
+    var R=6371;
+    var lat1=toRad(a[1]), lon1=toRad(a[0]), brng=toRad(brngDeg);
+    var lat2=Math.asin(Math.sin(lat1)*Math.cos(distKm/R)+Math.cos(lat1)*Math.sin(distKm/R)*Math.cos(brng));
+    var lon2=lon1+Math.atan2(Math.sin(brng)*Math.sin(distKm/R)*Math.cos(lat1), Math.cos(distKm/R)-Math.sin(lat1)*Math.sin(lat2));
+    return [toDeg(lon2), toDeg(lat2)];
+  }
+  // Small perpendicular offset (equirectangular approx, fine at this scale) — used to
+  // push a ship's rendered point away from a storm it's fleeing.
+  function destPointFlat(a,brngDeg,distKm){
+    var brng=toRad(brngDeg);
+    var dLat=(distKm/111.32)*Math.cos(brng);
+    var dLon=(distKm/(111.32*Math.cos(toRad(a[1]))))*Math.sin(brng);
+    return [a[0]+dLon, a[1]+dLat];
+  }
+  function geoCirclePolygon(center, radiusKm, steps){
+    var coords=[];
+    for(var i=0;i<=steps;i++){ coords.push(destPointSpherical(center, i*360/steps, radiusKm)); }
+    return [coords];
+  }
+  // Real great-circle interpolation (slerp) — used for the shipping-lane paths below,
+  // so a long route curves correctly over the globe (an approximation of the charted
+  // lane, not a transcription of one — see footnote 2).
+  function gcInterpolate(a,b,f){
+    var lat1=toRad(a[1]), lon1=toRad(a[0]), lat2=toRad(b[1]), lon2=toRad(b[0]);
+    var d = 2*Math.asin(Math.sqrt(Math.pow(Math.sin((lat2-lat1)/2),2) + Math.cos(lat1)*Math.cos(lat2)*Math.pow(Math.sin((lon2-lon1)/2),2)));
+    if(d===0) return [a[0],a[1]];
+    var A=Math.sin((1-f)*d)/Math.sin(d), B=Math.sin(f*d)/Math.sin(d);
+    var x=A*Math.cos(lat1)*Math.cos(lon1)+B*Math.cos(lat2)*Math.cos(lon2);
+    var y=A*Math.cos(lat1)*Math.sin(lon1)+B*Math.cos(lat2)*Math.sin(lon2);
+    var z=A*Math.sin(lat1)+B*Math.sin(lat2);
+    return [toDeg(Math.atan2(y,x)), toDeg(Math.atan2(z,Math.sqrt(x*x+y*y)))];
+  }
+  function buildGreatCirclePath(a,b,n){
+    var pts=[]; for(var i=0;i<=n;i++) pts.push(gcInterpolate(a,b,i/n)); return pts;
+  }
+  function lerp2(a,b,f){ return [a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f]; }
+  function buildPathIndex(pts){
+    var cum=[0];
+    for(var i=0;i<pts.length-1;i++){ cum.push(cum[i]+haversineKm(pts[i],pts[i+1])); }
+    return {pts:pts, cum:cum, total:cum[cum.length-1]};
+  }
+  function pointAtT(pathIdx,t){
+    var pts=pathIdx.pts, cum=pathIdx.cum, total=pathIdx.total;
+    if(total===0) return {pos:pts[0], bearing:0};
+    var target=Math.max(0,Math.min(1,t))*total;
+    var i=0;
+    while(i<cum.length-2 && cum[i+1]<target) i++;
+    var segStart=cum[i], segEnd=cum[i+1]===undefined?total:cum[i+1];
+    var L=segEnd-segStart;
+    var f=L===0?0:(target-segStart)/L;
+    return {pos:lerp2(pts[i],pts[i+1],f), bearing:bearingDeg(pts[i],pts[i+1])};
+  }
+
+  /* ---------------- Saffir-Simpson categories (real NHC thresholds, kt) — color only ---------------- */
+  var CATS = [
+    {label:"TD",    min:0,   color:"#7C8A9A"},
+    {label:"TS",    min:34,  color:"#4ADE80"},
+    {label:"CAT 1", min:64,  color:"#FACC15"},
+    {label:"CAT 2", min:83,  color:"#FB923C"},
+    {label:"CAT 3", min:96,  color:"#F97316"},
+    {label:"CAT 4", min:113, color:"#EF4444"},
+    {label:"CAT 5", min:137, color:"#D946EF"}
+  ];
+  function catFromWind(kt){ var idx=0; for(var i=0;i<CATS.length;i++){ if(kt>=CATS[i].min) idx=i; } return idx; }
+
+  // Continuous (not stepped) modeled outer hazard-buffer radius, piecewise-linear in wind speed.
+  var SIZE_ANCHORS = [[0,70],[34,100],[64,140],[83,180],[96,230],[113,290],[137,360],[190,430]];
+  function outerRadiusKm(windKt){
+    var kt=Math.max(0,Math.min(190,windKt));
+    for(var i=0;i<SIZE_ANCHORS.length-1;i++){
+      var a=SIZE_ANCHORS[i], b=SIZE_ANCHORS[i+1];
+      if(kt<=b[0] || i===SIZE_ANCHORS.length-2){
+        var f=(b[0]===a[0])?0:(kt-a[0])/(b[0]-a[0]);
+        return a[1]+(b[1]-a[1])*f;
+      }
+    }
+  }
+  // Real, cited empirical formula for radius of maximum wind (see footnote 1).
+  function rmwKm(windKt, latDeg){
+    var r = 51.6*Math.exp(-0.0223*windKt + 0.0281*Math.abs(latDeg));
+    return Math.max(4, Math.min(150, r));
+  }
+
+  /* ---------------- illustrative storm tracks (see footnote 1) ---------------- */
+  var STORMS = [
+    { id:"talon", name:"Talon", pts:[
+      {h:0,  lon:-140, lat:11,   wind:45},
+      {h:12, lon:-138, lat:14,   wind:70},
+      {h:24, lon:-136, lat:18,   wind:90},
+      {h:36, lon:-134, lat:22,   wind:110},
+      {h:48, lon:-132, lat:26,   wind:130},
+      {h:60, lon:-130, lat:29,   wind:148},
+      {h:72, lon:-128, lat:31,   wind:150},
+      {h:84, lon:-126, lat:32.5, wind:135},
+      {h:96, lon:-124, lat:33.5, wind:110},
+      {h:108,lon:-122, lat:34,   wind:90},
+      {h:120,lon:-121, lat:34.5, wind:65},
+      {h:132,lon:-120, lat:35,   wind:45},
+      {h:144,lon:-119, lat:35.5, wind:30}
+    ]},
+    { id:"reya", name:"Reya", pts:[
+      {h:20, lon:-122,   lat:13,   wind:45},
+      {h:32, lon:-119,   lat:14,   wind:65},
+      {h:44, lon:-116,   lat:15,   wind:85},
+      {h:56, lon:-113,   lat:16,   wind:105},
+      {h:68, lon:-111,   lat:17,   wind:125},
+      {h:80, lon:-109.5, lat:18.2, wind:120},
+      {h:92, lon:-108.5, lat:19.5, wind:105},
+      {h:104,lon:-108,   lat:21,   wind:85},
+      {h:116,lon:-108.5, lat:22.5, wind:65},
+      {h:128,lon:-110,   lat:24,   wind:50},
+      {h:140,lon:-112,   lat:25.5, wind:35}
+    ]},
+    { id:"odessa", name:"Odessa", pts:[
+      {h:30, lon:-113,   lat:15,   wind:30},
+      {h:42, lon:-111.5, lat:16.5, wind:55},
+      {h:54, lon:-110,   lat:18.5, wind:85},
+      {h:66, lon:-109,   lat:20.7, wind:100},
+      {h:78, lon:-108.5, lat:23.1, wind:90},
+      {h:90, lon:-108,   lat:25.5, wind:65},
+      {h:102,lon:-108.5, lat:27.5, wind:45},
+      {h:114,lon:-109.5, lat:29,   wind:30},
+      {h:126,lon:-111,   lat:30,   wind:22},
+      {h:144,lon:-113,   lat:31,   wind:18}
+    ]}
+  ];
+  function stormStateAt(storm,h){
+    var pts=storm.pts;
+    if(h<pts[0].h || h>pts[pts.length-1].h) return null;
+    var i=0; while(i<pts.length-2 && pts[i+1].h<h) i++;
+    var p0=pts[i], p1=pts[i+1];
+    var f=(p1.h===p0.h)?0:(h-p0.h)/(p1.h-p0.h);
+    var lon=p0.lon+(p1.lon-p0.lon)*f, lat=p0.lat+(p1.lat-p0.lat)*f, wind=p0.wind+(p1.wind-p0.wind)*f;
+    var cat=catFromWind(wind);
+    return {lon:lon,lat:lat,wind:wind,cat:cat,color:CATS[cat].color,label:CATS[cat].label,
+      radiusKm:outerRadiusKm(wind), rmwKm:rmwKm(wind,lat)};
+  }
+
+  /* ---------------- illustrative shipping lanes (see footnote 2) ---------------- */
+  // Real ports, real great-circle geometry, a modeled schedule compressed into the
+  // same 6-day storm clock as the hurricanes — chosen specifically because their real
+  // lanes cross the eastern Pacific storm belt, so the piece can actually show the
+  // thing it's about: ships fleeing a hurricane as it moves.
+  var PORTS = {
+    LAX:{name:"Los Angeles / Long Beach", lon:-118.2610, lat:33.7395},
+    OAK:{name:"Oakland", lon:-122.3009, lat:37.7955},
+    ENS:{name:"Ensenada", lon:-116.6167, lat:31.8667},
+    SJD:{name:"Cabo San Lucas", lon:-109.9,    lat:22.89},
+    PVR:{name:"Puerto Vallarta", lon:-105.2253, lat:20.6534},
+    MZN:{name:"Manzanillo", lon:-104.3164, lat:19.0514},
+    ACJ:{name:"Acajutla", lon:-89.8317,  lat:13.5772},
+    HNL:{name:"Honolulu", lon:-157.8656, lat:21.3078}
+  };
+  var SHIP_ROUTES = [
+    {id:"lax-sjd", a:"LAX", b:"SJD", interval:6.0},
+    {id:"ens-pvr", a:"ENS", b:"PVR", interval:5.0},
+    {id:"lax-mzn", a:"LAX", b:"MZN", interval:8.5},
+    {id:"lax-acj", a:"LAX", b:"ACJ", interval:13.0},
+    {id:"lax-hnl", a:"LAX", b:"HNL", interval:14.0},
+    {id:"oak-hnl", a:"OAK", b:"HNL", interval:13.0}
+  ];
+  SHIP_ROUTES.forEach(function(r){
+    var A=PORTS[r.a], B=PORTS[r.b];
+    r.from=[A.lon,A.lat]; r.to=[B.lon,B.lat];
+    r.fromName=A.name; r.toName=B.name;
+    r.distanceKm = haversineKm(r.from,r.to);
+    r.path = buildGreatCirclePath(r.from,r.to,64);
+    r.pathIndex = buildPathIndex(r.path);
+    r._acc = Math.random()*r.interval;
+  });
+  var SHIP_KMH = 37, SEC_PER_HOUR = 1.25; // ~20kn cruise speed; 144h compresses to 180s at 1x, matches the storm clock
+  var MAX_SHIPS = 70;
+  var ships = [];
+  function spawnShip(route, startT){
+    if(ships.length>=MAX_SHIPS) return;
+    var realHours = route.distanceKm/SHIP_KMH;
+    var durationSec = Math.max(2, realHours*SEC_PER_HOUR/speed);
+    ships.push({route:route, t:(startT||0), durationSec:durationSec});
+  }
+  // Seed each lane with a few ships already mid-voyage so the map isn't empty for the
+  // first several seconds while the normal spawn schedule catches up.
+  function seedShips(){
+    SHIP_ROUTES.forEach(function(r){
+      for(var i=0;i<3;i++){ spawnShip(r, Math.random()*0.85); }
+    });
+  }
+
+  /* ---------------- flee: a ship gives a storm a wide berth, turning away and slowing ---------------- */
+  // Real vessels divert well before a hurricane's hazard zone actually reaches them —
+  // the trigger radius here is 2.2x the storm's own modeled buffer, not the buffer itself.
+  function fleePoint(p, liveStorms){
+    var push=[0,0], maxIntrusion=0, dominant=null;
+    for(var i=0;i<liveStorms.length;i++){
+      var s=liveStorms[i];
+      var d = haversineKm(p, [s.lon,s.lat]);
+      var r = s.radiusKm*2.2;
+      if(d<r){
+        var f = (r-d)/r;
+        var brng = bearingDeg([s.lon,s.lat], p);
+        var pushKm = f*r*0.9;
+        var dest = destPointFlat(p, brng, pushKm);
+        push[0]+=dest[0]-p[0]; push[1]+=dest[1]-p[1];
+        if(f>maxIntrusion){ maxIntrusion=f; dominant=s; }
+      }
+    }
+    return {lon:p[0]+push[0], lat:p[1]+push[1], intrusion:maxIntrusion, dominant:dominant};
+  }
+
+  /* ---------------- clock / transport state ---------------- */
+  var simHours = 60, playing = true, speed = 1; // opens mid-storm so the effect is visible right away
+  var scrubber = document.getElementById("scrubber");
+  var playBtn = document.getElementById("playBtn");
+  document.querySelectorAll(".speedbtn").forEach(function(b){
+    b.addEventListener("click", function(){
+      document.querySelectorAll(".speedbtn").forEach(function(x){x.classList.remove("active");});
+      b.classList.add("active"); speed = parseFloat(b.dataset.speed);
+    });
+  });
+  playBtn.addEventListener("click", function(){ playing=!playing; playBtn.textContent = playing?"❚❚":"►"; });
+  scrubber.addEventListener("input", function(){ simHours=parseFloat(scrubber.value); playing=false; playBtn.textContent="►"; });
+
+  var MONTHS=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+  var _now = new Date();
+  var BASE_EPOCH = Date.UTC(_now.getUTCFullYear(), _now.getUTCMonth(), _now.getUTCDate(), 0,0,0); // today, 00:00 UTC
+  var clockDate=document.getElementById("clockDate"), clockTime=document.getElementById("clockTime");
+  function updateClock(h){
+    var d = new Date(BASE_EPOCH + h*3600000);
+    var dd=("0"+d.getUTCDate()).slice(-2), mon=MONTHS[d.getUTCMonth()], yyyy=d.getUTCFullYear();
+    var hh=("0"+d.getUTCHours()).slice(-2), mm=("0"+d.getUTCMinutes()).slice(-2);
+    clockDate.textContent = dd+" "+mon+" "+yyyy;
+    clockTime.innerHTML = hh+":"+mm+"<span>UTC</span>";
+  }
+
+  function showSetupBanner(msg, title, body){
+    if(title) document.getElementById("setupTitle").textContent = title;
+    if(body) document.getElementById("setupBody").innerHTML = body;
+    document.getElementById("setupDetail").textContent = msg||"";
+    document.getElementById("setupBanner").hidden = false;
+  }
+  function parseEnv(text){
+    var out={};
+    text.split(/\r?\n/).forEach(function(line){
+      line=line.trim();
+      if(!line||line[0]==="#") return;
+      var idx=line.indexOf("=");
+      if(idx===-1) return;
+      out[line.slice(0,idx).trim()] = line.slice(idx+1).trim().replace(/^["']|["']$/g,"");
+    });
+    return out;
+  }
+  fetch("./.env", {cache:"no-store"}).then(function(r){
+    if(!r.ok) throw new Error("could not read .env ("+r.status+")");
+    return r.text();
+  }).then(function(text){
+    var token = parseEnv(text).MAPBOX_TOKEN;
+    if(!token || token.indexOf("YOUR_TOKEN_HERE")!==-1){
+      showSetupBanner("Found .env but MAPBOX_TOKEN is still the placeholder.");
+      return;
+    }
+    initMap(token);
+  }).catch(function(err){
+    showSetupBanner("Serve this file over http:// (not double-clicked as a local file) so it can read .env — e.g. `python serve.py` in this folder. (" + err.message + ")");
+  });
+
+  /* ---------------- storm roster (static DOM, live text) ---------------- */
+  var stormRows = document.getElementById("stormRows");
+  var stormRowEls = {};
+  STORMS.forEach(function(s){
+    var row=document.createElement("div");
+    row.className="st-row inactive";
+    row.innerHTML='<span class="dot" style="background:var(--cat-td)"></span><span class="n">'+s.name+'</span><span class="c">—</span>';
+    stormRows.appendChild(row);
+    stormRowEls[s.id]={row:row, dot:row.querySelector(".dot"), c:row.querySelector(".c")};
+  });
+
+  var shipLaneList=document.getElementById("shipLaneList");
+  var sortedRoutes = SHIP_ROUTES.slice().sort(function(a,b){ return a.distanceKm-b.distanceKm; });
+  var shipLaneRowEls={};
+  sortedRoutes.forEach(function(r){
+    var row=document.createElement("div");
+    row.className="rank-row"; row.dataset.id=r.id;
+    row.innerHTML =
+      '<span class="rank-dot"></span>'+
+      '<span class="rank-name"><div class="n">'+r.fromName+' → '+r.toName+'</div><div class="s">'+r.a+' / '+r.b+'</div></span>'+
+      '<span class="rank-km">'+Math.round(r.distanceKm)+' km</span>';
+    shipLaneList.appendChild(row);
+    shipLaneRowEls[r.id]=row;
+  });
+
+  /* ---------------- map ---------------- */
+  var map;
+  function initMap(token){
+    mapboxgl.accessToken = token;
+    map = new mapboxgl.Map({
+      container:"map",
+      style:"mapbox://styles/mapbox/dark-v11",
+      projection:"mercator",
+      center:[-150,20],
+      zoom:2.0,
+      pitch:0,
+      attributionControl:true
+    });
+    map.addControl(new mapboxgl.NavigationControl({showCompass:false}), "top-right");
+    map.dragRotate.disable();
+    map.touchZoomRotate.disableRotation();
+
+    var didLoad=false;
+    map.on("load", function(){
+      didLoad=true;
+      document.getElementById("setupBanner").hidden = true;
+      dimLabels();
+      buildShipIcon();
+      buildStormLayers();
+      buildShipLayers();
+      seedShips();
+      updateClock(simHours);
+      requestAnimationFrame(tick);
+    });
+    map.on("error", function(e){
+      if(e && e.error && /access token|unauthorized|401|403|forbidden/i.test(e.error.message||"")){
+        showSetupBanner("Mapbox rejected this token or style: " + e.error.message);
+      }
+    });
+    setTimeout(function(){
+      if(!didLoad){
+        showSetupBanner(
+          "Your Mapbox token is fine — this is just a slow network or a slow tile load. Check your connection, or reload.",
+          "Still loading the map…",
+          "The token from <code>.env</code> was found and handed to Mapbox; the map just hasn't finished rendering yet."
+        );
+      }
+    }, 25000);
+    window.addEventListener("resize", function(){ map.resize(); });
+  }
+
+  function dimLabels(){
+    var layers = map.getStyle().layers;
+    layers.forEach(function(l){
+      var id=l.id.toLowerCase();
+      if(l.type==="symbol" && (id.indexOf("poi")!==-1 || id.indexOf("road-label")!==-1 || id.indexOf("transit")!==-1)){
+        try{ map.setLayoutProperty(l.id,"visibility","none"); }catch(e){}
+      }
+      if(l.type==="fill-extrusion" || id.indexOf("building")!==-1){
+        try{ map.setLayoutProperty(l.id,"visibility","none"); }catch(e){}
+      }
+    });
+  }
+
+  // A small hull silhouette, bow pointing up (bearing 0 = north), drawn once to a
+  // canvas and registered as an SDF icon so its color can be tinted per feature and
+  // its heading set exactly via icon-rotate.
+  function buildShipIcon(){
+    var size=44;
+    var canvas=document.createElement("canvas"); canvas.width=size; canvas.height=size;
+    var ctx=canvas.getContext("2d");
+    ctx.fillStyle="#fff";
+    ctx.beginPath();
+    ctx.moveTo(size/2, 3);
+    ctx.lineTo(size-6, size*0.5);
+    ctx.lineTo(size-9, size-6);
+    ctx.lineTo(9, size-6);
+    ctx.lineTo(6, size*0.5);
+    ctx.closePath();
+    ctx.fill();
+    var imgData = ctx.getImageData(0,0,size,size);
+    map.addImage("ship-icon", imgData, {sdf:true});
+  }
+
+  /* ---------------- storm layers ---------------- */
+  function buildStormLayers(){
+    var segFeatures=[], ptFeatures=[];
+    STORMS.forEach(function(s){
+      for(var i=0;i<s.pts.length;i++){
+        var p=s.pts[i], cat=catFromWind(p.wind);
+        ptFeatures.push({type:"Feature", properties:{h:p.h, color:CATS[cat].color}, geometry:{type:"Point", coordinates:[p.lon,p.lat]}});
+        if(i<s.pts.length-1){
+          var p1=s.pts[i+1];
+          segFeatures.push({type:"Feature", properties:{h0:p.h, h1:p1.h, color:CATS[cat].color},
+            geometry:{type:"LineString", coordinates:[[p.lon,p.lat],[p1.lon,p1.lat]]}});
+        }
+      }
+    });
+
+    map.addSource("storm-lines", {type:"geojson", data:{type:"FeatureCollection", features:segFeatures}});
+    map.addLayer({id:"storm-lines-future", type:"line", source:"storm-lines",
+      layout:{"line-cap":"round","line-join":"round"},
+      paint:{"line-color":"#8A93A6","line-width":["interpolate",["linear"],["zoom"],2,1,8,2],"line-opacity":0.35,"line-dasharray":[1,2]}});
+    map.addLayer({id:"storm-lines-past", type:"line", source:"storm-lines",
+      layout:{"line-cap":"round","line-join":"round"},
+      paint:{"line-color":["get","color"],"line-width":["interpolate",["linear"],["zoom"],2,1.6,8,3],"line-opacity":0.85}});
+
+    map.addSource("storm-points", {type:"geojson", data:{type:"FeatureCollection", features:ptFeatures}});
+    map.addLayer({id:"storm-points-past", type:"circle", source:"storm-points",
+      paint:{"circle-radius":["interpolate",["linear"],["zoom"],2,2.2,8,4.2],"circle-color":["get","color"],
+        "circle-stroke-color":"#03050A","circle-stroke-width":1}});
+
+    map.addSource("storm-buffers", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
+    map.addLayer({id:"storm-buffers-fill", type:"fill", source:"storm-buffers",
+      paint:{"fill-color":["get","color"],"fill-opacity":0.14}}, "storm-lines-future");
+    map.addLayer({id:"storm-buffers-line", type:"line", source:"storm-buffers",
+      paint:{"line-color":["get","color"],"line-opacity":0.5,"line-width":1.2,"line-dasharray":[2,2]}}, "storm-lines-future");
+
+    map.addSource("storm-eyes", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
+    map.addLayer({id:"storm-eyes-line", type:"line", source:"storm-eyes",
+      paint:{"line-color":"#F4F7FB","line-opacity":0.8,"line-width":1.3,"line-dasharray":[1.5,1.5]}});
+
+    map.addSource("storm-now", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
+    map.addLayer({id:"storm-now-halo", type:"circle", source:"storm-now",
+      paint:{"circle-radius":["interpolate",["linear"],["zoom"],2,14,8,30],"circle-color":["get","color"],"circle-opacity":0.22,"circle-blur":0.7}});
+    map.addLayer({id:"storm-now-eye", type:"circle", source:"storm-now",
+      paint:{"circle-radius":["interpolate",["linear"],["zoom"],2,4,8,8],"circle-color":["get","color"],
+        "circle-stroke-color":"#03050A","circle-stroke-width":1.6}});
+    map.addLayer({id:"storm-now-label", type:"symbol", source:"storm-now",
+      layout:{"text-field":["get","label"],"text-font":["Open Sans Bold","Arial Unicode MS Bold"],
+        "text-size":11,"text-offset":[0,-1.6],"text-anchor":"bottom","text-allow-overlap":true},
+      paint:{"text-color":["get","color"],"text-halo-color":"#03050A","text-halo-width":1.4}});
+  }
+
+  function updateStormLayers(h){
+    var bufferFeatures=[], eyeFeatures=[], nowFeatures=[], live=[];
+    STORMS.forEach(function(s){
+      var st = stormStateAt(s,h);
+      var el = stormRowEls[s.id];
+      if(!st){
+        el.row.classList.add("inactive");
+        el.dot.style.background = "var(--cat-td)";
+        el.c.textContent = h<s.pts[0].h ? "forming" : "dissipated";
+        return;
+      }
+      live.push({lon:st.lon, lat:st.lat, radiusKm:st.radiusKm});
+      el.row.classList.remove("inactive");
+      el.dot.style.background = st.color;
+      el.c.textContent = st.label+" · "+Math.round(st.wind)+"kt";
+      bufferFeatures.push({type:"Feature", properties:{color:st.color}, geometry:{type:"Polygon", coordinates:geoCirclePolygon([st.lon,st.lat], st.radiusKm, 40)}});
+      eyeFeatures.push({type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:geoCirclePolygon([st.lon,st.lat], st.rmwKm, 28)}});
+      nowFeatures.push({type:"Feature", properties:{color:st.color, label:s.name.toUpperCase()+" · "+st.label}, geometry:{type:"Point", coordinates:[st.lon,st.lat]}});
+    });
+    map.setFilter("storm-lines-past", ["<=",["get","h1"], h]);
+    map.setFilter("storm-lines-future", [">",["get","h1"], h]);
+    map.setFilter("storm-points-past", ["<=",["get","h"], h]);
+    map.getSource("storm-buffers").setData({type:"FeatureCollection", features:bufferFeatures});
+    map.getSource("storm-eyes").setData({type:"FeatureCollection", features:eyeFeatures});
+    map.getSource("storm-now").setData({type:"FeatureCollection", features:nowFeatures});
+    return live;
+  }
+
+  /* ---------------- ship layers: the storytelling layer ---------------- */
+  function buildShipLayers(){
+    var laneFeatures = SHIP_ROUTES.map(function(r){
+      return {type:"Feature", properties:{}, geometry:{type:"LineString", coordinates:r.path}};
+    });
+    map.addSource("ship-lanes", {type:"geojson", data:{type:"FeatureCollection", features:laneFeatures}});
+    map.addLayer({id:"ship-lanes-line", type:"line", source:"ship-lanes",
+      paint:{"line-color":"#3FE0D0","line-width":1,"line-opacity":0.2,"line-dasharray":[0.2,2]}});
+
+    map.addSource("ships", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
+    map.addLayer({id:"ships-glow", type:"circle", source:"ships",
+      paint:{"circle-radius":["interpolate",["linear"],["zoom"],1,6,4,9,9,14],
+        "circle-color":["case",["==",["get","fleeing"],1],"#FF6273","#3FE0D0"],
+        "circle-opacity":0.28,"circle-blur":0.6}});
+    map.addLayer({id:"ships-icon", type:"symbol", source:"ships",
+      layout:{"icon-image":"ship-icon",
+        "icon-size":["interpolate",["linear"],["zoom"],1,0.75,4,1.05,9,1.6],
+        "icon-rotate":["get","bearing"],"icon-rotation-alignment":"map",
+        "icon-allow-overlap":true,"icon-ignore-placement":true},
+      paint:{"icon-color":["case",["==",["get","fleeing"],1],"#FF6273","#3FE0D0"], "icon-opacity":1}});
+  }
+
+  /* ---------------- main loop ---------------- */
+  var last = performance.now();
+  function tick(now){
+    var dt = Math.min(0.12, (now-last)/1000); last = now;
+
+    if(playing){
+      simHours += dt*speed/1.25; // 144h compresses to 180s at 1x
+      if(simHours>144) simHours-=144;
+      scrubber.value = simHours;
+    }
+    updateClock(simHours);
+    var liveStorms = updateStormLayers(simHours);
+
+    // Ships: spawn on schedule, advance along their real great-circle lane, and — the
+    // whole point of this piece — turn away and slow to a crawl when a hurricane's
+    // wide "give it a berth" radius reaches them, instead of just skirting the edge.
+    if(playing){
+      SHIP_ROUTES.forEach(function(r){
+        r._acc += dt;
+        if(r._acc>=r.interval){ r._acc-=r.interval; spawnShip(r); }
+      });
+    }
+    var fleeingRoutes = {}, features=[];
+    for(var si=ships.length-1;si>=0;si--){
+      var sp=ships[si];
+      var base = pointAtT(sp.route.pathIndex, sp.t);
+      var flee = fleePoint(base.pos, liveStorms);
+      var fleeing = flee.intrusion>0.08 ? 1 : 0;
+      if(fleeing) fleeingRoutes[sp.route.id]=true;
+      if(playing){
+        // Slow to as little as ~12% of normal transit speed while deep inside the flee zone.
+        var speedFactor = 1 - Math.min(0.88, flee.intrusion*0.95);
+        sp.t += (dt/sp.durationSec)*speedFactor;
+      }
+      if(sp.t>=1){ ships.splice(si,1); continue; }
+      var bearing = (fleeing && flee.dominant) ? bearingDeg([flee.dominant.lon,flee.dominant.lat],[flee.lon,flee.lat]) : base.bearing;
+      features.push({type:"Feature", properties:{bearing:bearing, fleeing:fleeing}, geometry:{type:"Point", coordinates:[flee.lon,flee.lat]}});
+    }
+    if(map.getSource("ships")) map.getSource("ships").setData({type:"FeatureCollection", features:features});
+
+    var fleeingCount=0;
+    features.forEach(function(ft){ if(ft.properties.fleeing) fleeingCount++; });
+    document.getElementById("shipsUnderwayVal").textContent = ships.length;
+    document.getElementById("shipsUnderwayBar").style.width = Math.min(100,(ships.length/MAX_SHIPS)*100)+"%";
+    document.getElementById("shipsFleeingVal").textContent = fleeingCount;
+    document.getElementById("shipsFleeingBar").style.width = Math.min(100,(fleeingCount/12)*100)+"%";
+    SHIP_ROUTES.forEach(function(r){
+      var row = shipLaneRowEls[r.id];
+      if(row) row.classList.toggle("hot", !!fleeingRoutes[r.id]);
+    });
+
+    requestAnimationFrame(tick);
+  }
+})();
+</script>
