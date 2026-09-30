@@ -1,0 +1,385 @@
+<title>Corridors of Growth</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#16232E; --ink-soft:#51606D; --ink-faint:#8B96A0;
+    --paper:#FBF9F5; --panel:#FFFFFF; --line:#E4E0D5;
+    --ocean:#142C42; --ocean-soft:#24486A; --neighbor:#D9D4C6;
+    --gold:#B4690E; --violet:#6C5CE7; --teal:#0891A8; --coral:#D6432A;
+    --font-head:'Archivo',system-ui,sans-serif;
+    --font-body:'IBM Plex Sans',system-ui,sans-serif;
+    --font-num:'IBM Plex Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  body{background:var(--paper);color:var(--ink);font-family:var(--font-body);
+    padding:clamp(16px,4vw,48px) 0; }
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  ::selection{background:var(--gold);color:#fff}
+
+  /* ---------- header ---------- */
+  .eyebrow{font:600 12px/1 var(--font-body);letter-spacing:.14em;text-transform:uppercase;
+    color:var(--gold);display:flex;align-items:center;gap:10px;margin:0 0 14px}
+  .eyebrow::before{content:"";width:28px;height:2px;background:var(--gold);display:inline-block}
+  h1{font:800 clamp(30px,4.6vw,50px)/1.06 var(--font-head);letter-spacing:-.01em;
+    margin:0 0 14px;color:var(--ink);text-wrap:balance;max-width:19ch}
+  .dek{font:400 17px/1.55 var(--font-body);color:var(--ink-soft);max-width:62ch;margin:0 0 6px}
+  .meta{font:500 12.5px/1 var(--font-body);color:var(--ink-faint);letter-spacing:.03em;
+    margin:18px 0 34px}
+
+  /* ---------- stat strip ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);
+    border:1px solid var(--line);margin-bottom:34px;border-radius:10px;overflow:hidden}
+  .stat{background:var(--panel);padding:20px 18px}
+  .stat b{display:block;font:700 clamp(22px,2.6vw,30px)/1 var(--font-num);
+    font-variant-numeric:tabular-nums;color:var(--ink);letter-spacing:-.01em}
+  .stat span{display:block;font:500 12.5px/1.4 var(--font-body);color:var(--ink-soft);
+    margin-top:7px}
+
+  /* ---------- map card ---------- */
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:22px 22px 18px;margin-bottom:30px}
+  .card-head{display:flex;justify-content:space-between;align-items:baseline;
+    gap:12px;margin-bottom:14px;flex-wrap:wrap}
+  .card-head h2{font:700 15px/1 var(--font-head);letter-spacing:.02em;
+    text-transform:uppercase;color:var(--ink);margin:0}
+  .card-head p{font:500 12.5px/1 var(--font-body);color:var(--ink-faint);margin:0}
+  .mapbox{border-radius:9px;overflow:hidden;border:1px solid var(--line)}
+  svg.map{display:block;width:100%;height:auto;background:var(--ocean)}
+  .map text{font-family:var(--font-body)}
+
+  .legend{display:flex;flex-wrap:wrap;gap:26px;margin-top:16px;padding-top:16px;
+    border-top:1px solid var(--line)}
+  .legend-group{display:flex;flex-direction:column;gap:8px;min-width:150px}
+  .legend-group h3{font:600 10.5px/1 var(--font-body);letter-spacing:.1em;
+    text-transform:uppercase;color:var(--ink-faint);margin:0 0 2px}
+  .legend-row{display:flex;align-items:center;gap:8px;font:500 12.5px/1.2 var(--font-body);color:var(--ink-soft)}
+  .swatch-line{width:22px;height:0;border-top:3px solid}
+  .swatch-line.dash{border-top-style:dashed}
+  .grad-bar{width:120px;height:10px;border-radius:3px;
+    background:linear-gradient(90deg,#EFE7CE,#CDB77B,#9C7A4C,#6E5738)}
+  .grad-labels{display:flex;justify-content:space-between;font:500 10.5px var(--font-body);
+    color:var(--ink-faint);width:120px}
+
+  /* ---------- did you know ---------- */
+  .dyk h2{font:800 22px/1.15 var(--font-head);margin:0 0 4px}
+  .dyk > p{font:400 14.5px/1.5 var(--font-body);color:var(--ink-soft);margin:0 0 18px;max-width:60ch}
+  .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:34px}
+  .fact{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:18px 20px;display:flex;gap:14px;align-items:flex-start}
+  .fact-dot{flex:none;width:34px;height:34px;border-radius:50%;display:flex;
+    align-items:center;justify-content:center;font:700 13px var(--font-num);color:#fff}
+  .fact p{margin:0;font:400 13.5px/1.5 var(--font-body);color:var(--ink-soft)}
+  .fact p b{color:var(--ink);font-weight:600}
+
+  footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    font:500 11.5px/1.5 var(--font-body);color:var(--ink-faint);
+    border-top:1px solid var(--line);padding-top:16px}
+
+  @media (max-width:640px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .facts{grid-template-columns:1fr}
+  }
+</style>
+
+<div class="wrap">
+
+  <p class="eyebrow">Southeast Asia &middot; Economic Geography Briefing</p>
+  <h1>Corridors of Growth</h1>
+  <p class="dek">Trade routes, technology hubs, and manufacturing centers across the eleven
+    ASEAN&#8209;plus economies &mdash; and why the Strait of Malacca remains one of the world's
+    most consequential 2.8&nbsp;kilometers.</p>
+  <p class="meta">Regional briefing &middot; 2025 edition</p>
+
+  <div class="stats">
+    <div class="stat"><b>$4.0T</b><span>Combined ASEAN&#8209;11 GDP</span></div>
+    <div class="stat"><b>694M</b><span>Combined population</span></div>
+    <div class="stat"><b>$300B+</b><span>Digital economy GMV, 2025 (+15% YoY)</span></div>
+    <div class="stat"><b>40%+</b><span>Of world trade transits the Malacca Strait</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>Trade &amp; Innovation Map</h2>
+      <p>Elevation &middot; shipping &amp; air corridors &middot; growth hubs</p>
+    </div>
+    <div class="mapbox">
+      <svg class="map" id="map" viewBox="0 0 1220 900" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div class="legend">
+      <div class="legend-group">
+        <h3>Topography</h3>
+        <div class="grad-bar"></div>
+        <div class="grad-labels"><span>Sea level</span><span>High relief</span></div>
+      </div>
+      <div class="legend-group">
+        <h3>Trade corridors</h3>
+        <div class="legend-row"><span class="swatch-line" style="border-color:var(--teal)"></span>Maritime shipping lane</div>
+        <div class="legend-row"><span class="swatch-line dash" style="border-color:var(--coral)"></span>Air route (Changi hub)</div>
+      </div>
+      <div class="legend-group">
+        <h3>Growth hubs</h3>
+        <div class="legend-row"><svg width="16" height="16"><circle cx="8" cy="8" r="7" fill="var(--violet)"/></svg>Technology hub</div>
+        <div class="legend-row"><svg width="16" height="16"><circle cx="8" cy="8" r="7" fill="var(--gold)"/></svg>Manufacturing hub</div>
+        <div class="legend-row"><svg width="16" height="16"><circle cx="8" cy="8" r="4" fill="none" stroke="#fff" stroke-width="1.6"/></svg>National capital</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dyk">
+    <h2>Did you know?</h2>
+    <p>Four things that explain why global manufacturers, shippers, and investors keep
+      pointing at this stretch of the map.</p>
+    <div class="facts">
+      <div class="fact"><div class="fact-dot" style="background:var(--teal)">01</div>
+        <p><b>The Strait of Malacca is just 2.8&nbsp;km wide</b> at its narrowest point,
+          yet roughly 80,000&#8211;100,000 vessels squeeze through it every year &mdash;
+          carrying over 40% of global trade and 80% of China's crude oil imports.</p></div>
+      <div class="fact"><div class="fact-dot" style="background:var(--gold)">02</div>
+        <p><b>Vietnam's Bac Ninh&#8211;Hai Phong corridor</b> has become one of the world's
+          largest electronics assembly hubs, anchored by Samsung and a fast-growing base
+          of Foxconn and other Apple-chain suppliers.</p></div>
+      <div class="fact"><div class="fact-dot" style="background:var(--violet)">03</div>
+        <p><b>Indonesia is Southeast Asia's largest digital economy</b>, built on
+          Jakarta-born platforms like Gojek and Tokopedia (now GoTo) &mdash; part of a
+          regional internet economy that has grown roughly 7x since 2016.</p></div>
+      <div class="fact"><div class="fact-dot" style="background:var(--coral)">04</div>
+        <p><b>Singapore's Changi Airport anchors the region's air network</b>, feeding
+          hub-and-spoke routes to every ASEAN capital and making the city-state the
+          default HQ address for regional tech and finance.</p></div>
+    </div>
+  </div>
+
+  <footer>
+    <span>Sources: ASEAN Secretariat &amp; East&#8211;West Center (GDP, population) &middot;
+      Google&#8211;Temasek&#8211;Bain e&#8209;Conomy SEA 2025 (digital economy) &middot;
+      ORF &amp; industry reporting (Malacca Strait traffic). Figures are illustrative
+      regional estimates, not a substitute for primary sources.</span>
+    <span>Elevation: SRTM via AWS Terrain Tiles</span>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  // ---- projection: simple equirectangular, degrees -> svg units (20px / degree) ----
+  var SCALE = 20;
+  var CANVAS = {xmin:85, xmax:146, ymin:-13, ymax:32};
+  function P(lon,lat){ return [ (lon-CANVAS.xmin)*SCALE, (CANVAS.ymax-lat)*SCALE ]; }
+
+  var RASTER = {xmin:92.20534, xmax:141.0148, ymin:-10.92233, ymax:28.51442};
+  var rTL = P(RASTER.xmin, RASTER.ymax), rBR = P(RASTER.xmax, RASTER.ymin);
+
+  var svg = document.getElementById('map');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs){
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+
+  // ---- defs: icons ----
+  var defs = el('defs', {});
+  defs.innerHTML =
+    '<g id="ic-tech">'+
+      '<circle r="10" fill="var(--violet)" stroke="#fff" stroke-width="1.5"/>'+
+      '<rect x="-3.2" y="-3.2" width="6.4" height="6.4" rx="1" fill="#fff" opacity="0.95"/>'+
+      '<g stroke="#fff" stroke-width="1.1">'+
+        '<line x1="-6" y1="-1.6" x2="-3.2" y2="-1.6"/><line x1="-6" y1="1.6" x2="-3.2" y2="1.6"/>'+
+        '<line x1="6" y1="-1.6" x2="3.2" y2="-1.6"/><line x1="6" y1="1.6" x2="3.2" y2="1.6"/>'+
+        '<line x1="-1.6" y1="-6" x2="-1.6" y2="-3.2"/><line x1="1.6" y1="-6" x2="1.6" y2="-3.2"/>'+
+        '<line x1="-1.6" y1="6" x2="-1.6" y2="3.2"/><line x1="1.6" y1="6" x2="1.6" y2="3.2"/>'+
+      '</g>'+
+    '</g>'+
+    '<g id="ic-factory">'+
+      '<circle r="10" fill="var(--gold)" stroke="#fff" stroke-width="1.5"/>'+
+      '<rect x="-5.5" y="-0.5" width="11" height="6.2" fill="#fff"/>'+
+      '<path d="M -6.5 -0.5 L 0 -6.5 L 6.5 -0.5 Z" fill="#fff"/>'+
+      '<rect x="2.6" y="-9.6" width="1.7" height="4.4" fill="#fff"/>'+
+    '</g>'+
+    '<g id="ic-capital">'+
+      '<circle r="4" fill="none" stroke="#fff" stroke-width="1.7"/>'+
+      '<circle r="1.1" fill="#fff"/>'+
+    '</g>';
+  svg.appendChild(defs);
+
+  // ---- base layers ----
+  svg.appendChild(el('rect', {x:0,y:0,width:1220,height:900,fill:'var(--ocean)'}));
+
+  // graticule
+  var grat = el('g', {stroke:'var(--ocean-soft)','stroke-width':1,opacity:0.5});
+  for (var lon=90; lon<=140; lon+=10){
+    var a=P(lon,CANVAS.ymin), b=P(lon,CANVAS.ymax);
+    grat.appendChild(el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1]}));
+  }
+  for (var lat=-10; lat<=30; lat+=10){
+    var a2=P(CANVAS.xmin,lat), b2=P(CANVAS.xmax,lat);
+    grat.appendChild(el('line',{x1:a2[0],y1:a2[1],x2:b2[0],y2:b2[1]}));
+  }
+  svg.appendChild(grat);
+
+  var neighborsLayer = el('g', {fill:'var(--neighbor)', stroke:'#c7c1b2','stroke-width':0.75});
+  var seaFillLayer = el('g', {fill:'#c9bb92'}); // fallback under the relief image
+  var seaBorderLayer = el('g', {fill:'none', stroke:'rgba(20,44,66,0.35)','stroke-width':1});
+  svg.appendChild(neighborsLayer);
+  svg.appendChild(seaFillLayer);
+
+  function ringPath(ring){
+    var d = 'M ' + ring.map(function(pt){ var p = P(pt[0], pt[1]); return p[0]+' '+p[1]; }).join(' L ');
+    return d + ' Z';
+  }
+  function featurePath(geom){
+    var polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+    var d = '';
+    polys.forEach(function(poly){ poly.forEach(function(ring){ d += ringPath(ring) + ' '; }); });
+    return d;
+  }
+
+  fetch('sea_countries.geojson').then(function(r){ return r.json(); }).then(function(gj){
+    gj.features.forEach(function(f){
+      var d = featurePath(f.geometry);
+      var path = el('path', {d:d, 'fill-rule':'evenodd'});
+      if (f.properties.grp === 'neighbor'){ neighborsLayer.appendChild(path); }
+      else { seaFillLayer.appendChild(path); seaBorderLayer.appendChild(path.cloneNode()); }
+    });
+  }).catch(function(){ /* geometry is decorative context; page still works without it */ });
+
+  // relief image, placed exactly over the SEA-country extent
+  svg.appendChild(el('image', {
+    href:'relief.png', x:rTL[0], y:rTL[1], width:(rBR[0]-rTL[0]), height:(rBR[1]-rTL[1]),
+    preserveAspectRatio:'none'
+  }));
+  svg.appendChild(seaBorderLayer);
+
+  // ---- maritime routes ----
+  var maritime = [
+    [[93.5,6.0],[95.5,5.5],[98.0,4.0],[100.3,3.0],[103.0,1.8],[104.0,1.2],[106.0,2.5],[110.0,6.0],[115.0,12.0],[118.5,18.0],[120.2,21.6]],
+    [[100.0,-8.5],[102.5,-7.0],[105.0,-6.5],[105.9,-6.0],[107.5,-5.5],[109.2,-5.0]],
+    [[113.3,-11.5],[115.3,-8.9],[116.7,-8.0],[117.8,-4.0],[118.8,0.0],[122.0,4.5]]
+  ];
+  var routeLayer = el('g', {fill:'none', stroke:'var(--teal)', 'stroke-width':2.6,
+    'stroke-linecap':'round', 'stroke-linejoin':'round', opacity:0.92});
+  maritime.forEach(function(line){
+    var d = 'M ' + line.map(function(pt){ var p=P(pt[0],pt[1]); return p[0]+' '+p[1]; }).join(' L ');
+    routeLayer.appendChild(el('path', {d:d}));
+  });
+  svg.appendChild(routeLayer);
+  [['Strait of Malacca',95.8,3.3,-10],['Sunda Strait',105.9,-6.0,16],['Lombok Strait',116.7,-8.0,16]]
+    .forEach(function(t){ var p=P(t[1],t[2]);
+      svg.appendChild(el('text',{x:p[0],y:p[1]+t[3],'text-anchor':'middle',
+        fill:'#DCEEF2',style:'font:600 10.5px var(--font-body)'})).textContent = t[0];
+    });
+  ['to Hong Kong / Shanghai','to Japan / Korea'].forEach(function(label,i){
+    var pts=[[120.2,21.6],[122.0,4.5]][i], p=P(pts[0],pts[1]);
+    var t=el('text',{x:p[0]+8,y:p[1],fill:'#9FC6D2',style:'font:500 9.5px var(--font-body)'});
+    t.textContent = label + ' ->'; svg.appendChild(t);
+  });
+
+  // ---- air routes (arcs from Singapore / Bangkok) ----
+  var SIN=[103.8198,1.3521], BKK=[100.5018,13.7563];
+  var airRoutes = [ [SIN,BKK], [SIN,[101.6869,3.1390]], [SIN,[106.8456,-6.2088]],
+    [SIN,[120.9842,14.5995]], [SIN,[106.6297,10.8231]], [BKK,[105.8342,21.0278]] ];
+  var airLayer = el('g', {fill:'none', stroke:'var(--coral)', 'stroke-width':1.6,
+    'stroke-dasharray':'1 5', 'stroke-linecap':'round', opacity:0.85});
+  airRoutes.forEach(function(pair){
+    var p1=P(pair[0][0],pair[0][1]), p2=P(pair[1][0],pair[1][1]);
+    var mx=(p1[0]+p2[0])/2, my=(p1[1]+p2[1])/2;
+    var dx=p2[0]-p1[0], dy=p2[1]-p1[1], len=Math.sqrt(dx*dx+dy*dy)||1;
+    var nx=-dy/len, ny=dx/len; if (ny>0){ nx=-nx; ny=-ny; }
+    var cx=mx+nx*len*0.16, cy=my+ny*len*0.16;
+    airLayer.appendChild(el('path',{d:'M '+p1[0]+' '+p1[1]+' Q '+cx+' '+cy+' '+p2[0]+' '+p2[1]}));
+  });
+  svg.appendChild(airLayer);
+
+  // ---- capitals ----
+  var capitals = [
+    ['Jakarta',106.8456,-6.2088,10,18],['Bangkok',100.5018,13.7563,10,-14],
+    ['Hanoi',105.8342,21.0278,10,-14],['Manila',120.9842,14.5995,10,-14],
+    ['Kuala Lumpur',101.6869,3.1390,-100,-22],
+    ['Naypyidaw',96.1297,19.7633,10,-14],['Phnom Penh',104.9160,11.5564,10,20],
+    ['Vientiane',102.6331,17.9757,10,-14],['Bandar Seri Begawan',114.9481,4.9031,10,-14],
+    ['Dili',125.5736,-8.5569,10,18]
+  ];
+  var capLayer = el('g', {});
+  capitals.forEach(function(c){
+    var p = P(c[1], c[2]);
+    var g = el('g', {transform:'translate('+p[0]+','+p[1]+')'});
+    g.appendChild(el('use', {href:'#ic-capital'}));
+    var t = el('text', {x:c[3], y:c[4], fill:'#EAF2F5', style:'font:500 11px var(--font-body)'});
+    t.textContent = c[0];
+    g.appendChild(t);
+    capLayer.appendChild(g);
+  });
+  svg.appendChild(capLayer);
+
+  // ---- hubs ----
+  var techHubs = [
+    ['Singapore','ASEAN fintech & HQ hub',103.8198,1.3521,14,-24],
+    ['Jakarta','Indonesia\'s unicorn capital',106.8456,-6.2088,-140,-6],
+    ['Ho Chi Minh City','Vietnam\'s startup scene',106.6297,10.8231,14,4],
+    ['Cyberjaya','Malaysia digital corridor',101.6500,2.9213,-150,20],
+    ['Metro Manila','IT-BPM services hub',121.0244,14.5547,14,26],
+    ['Bangkok','Digital payments & logistics',100.5018,13.7563,-160,26]
+  ];
+  var mfgHubs = [
+    ['Bac Ninh - Hai Phong','Electronics: Samsung, Foxconn',106.06,21.19,14,-6],
+    ['Eastern Seaboard','Automotive - "Detroit of Asia"',101.15,12.68,14,20],
+    ['Cikarang','Industrial & auto manufacturing',107.15,-6.32,14,20],
+    ['Penang','Semiconductors - "Silicon Valley of the East"',100.3327,5.4141,-190,4]
+  ];
+  function drawHubs(list, iconId){
+    var layer = el('g', {});
+    list.forEach(function(h){
+      var p = P(h[2], h[3]);
+      var g = el('g', {transform:'translate('+p[0]+','+p[1]+')'});
+      g.appendChild(el('use', {href:iconId}));
+      var t1 = el('text', {x:h[4], y:h[5], fill:'#fff', style:'font:700 11.5px var(--font-head)'});
+      t1.textContent = h[0];
+      var t2 = el('text', {x:h[4], y:h[5]+13, fill:'#CBD6DD', style:'font:400 10px var(--font-body)'});
+      t2.textContent = h[1];
+      g.appendChild(t1); g.appendChild(t2);
+      layer.appendChild(g);
+    });
+    svg.appendChild(layer);
+  }
+  drawHubs(mfgHubs, '#ic-factory');
+  drawHubs(techHubs, '#ic-tech');
+
+  // ---- featured callouts ----
+  function callout(lon,lat,dx,dy,lines,color){
+    var p = P(lon,lat), ex=p[0]+dx, ey=p[1]+dy;
+    var g = el('g', {});
+    g.appendChild(el('line',{x1:p[0],y1:p[1],x2:ex,y2:ey,stroke:color,'stroke-width':1.4,opacity:0.85}));
+    var w = 178, h = 22 + lines.length*15;
+    var bx = dx<0 ? ex-w : ex, by = ey - h/2;
+    g.appendChild(el('rect',{x:bx,y:by,width:w,height:h,rx:8,fill:'rgba(20,35,50,0.92)',stroke:color,'stroke-width':1.2}));
+    lines.forEach(function(line,i){
+      var t = el('text',{x:bx+12,y:by+20+i*15,fill: i===0?'#fff':'#B9C6CE',
+        style:(i===0?'font:700 11.5px var(--font-head)':'font:400 10.5px var(--font-body)')});
+      t.textContent = line; g.appendChild(t);
+    });
+    svg.appendChild(g);
+  }
+  callout(106.0,16.5,60,-6,['Vietnam','Electronics manufacturing core:','Samsung, Foxconn & the Apple chain'],'var(--gold)');
+  callout(113.5,-2.5,60,10,['Indonesia','Southeast Asia\'s largest digital economy:','Gojek, Tokopedia, and a $130B+ GMV market'],'var(--violet)');
+
+  // ---- scale bar + north arrow ----
+  var originLat = 1; // reference latitude for scale (near equator / Singapore)
+  var kmPerDeg = 111.32 * Math.cos(originLat*Math.PI/180);
+  var barKm = 500, barPx = (barKm/kmPerDeg)*SCALE;
+  var sbX = 24, sbY = 858;
+  var sb = el('g', {stroke:'#EAF2F5','stroke-width':1.4});
+  sb.appendChild(el('line',{x1:sbX,y1:sbY,x2:sbX+barPx,y2:sbY}));
+  [0,0.5,1].forEach(function(f){ sb.appendChild(el('line',{x1:sbX+barPx*f,y1:sbY-5,x2:sbX+barPx*f,y2:sbY+5})); });
+  svg.appendChild(sb);
+  svg.appendChild(el('text',{x:sbX,y:sbY+18,fill:'#CBD6DD',style:'font:500 10px var(--font-body)'})).textContent = '0';
+  svg.appendChild(el('text',{x:sbX+barPx-10,y:sbY+18,fill:'#CBD6DD',style:'font:500 10px var(--font-body)'})).textContent = barKm+' km';
+
+  var naX=1170, naY=48;
+  var na = el('g', {transform:'translate('+naX+','+naY+')'});
+  na.appendChild(el('path',{d:'M 0 -16 L 6 8 L 0 3 L -6 8 Z', fill:'#EAF2F5'}));
+  na.appendChild(el('text',{x:0,y:22,'text-anchor':'middle',fill:'#EAF2F5',style:'font:700 11px var(--font-body)'})).textContent='N';
+  svg.appendChild(na);
+})();
+</script>
