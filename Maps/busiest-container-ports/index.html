@@ -1,0 +1,158 @@
+<meta charset="utf-8">
+<title>The Busiest Ports</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<style>
+  :root{
+    --bg:#07090B; --panel:#0C1114; --panel-border:rgba(234,242,239,0.14);
+    --ink:#EAF2EF; --ink-soft:#9FB6B0; --ink-faint:#5B6E69;
+    --accent:#2FD9C4; --land:#141C20; --land-line:#28363B;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;overflow:hidden;}
+  body{
+    background:radial-gradient(ellipse 900px 500px at 8% -8%, rgba(47,217,196,0.10), transparent 60%), var(--bg);
+    color:var(--ink); font-family:"Inter",system-ui,sans-serif; -webkit-font-smoothing:antialiased;
+  }
+  #map{ position:fixed; inset:0; }
+  #map svg{ width:100%; height:100%; display:block; position:relative; }
+  #density{ position:absolute; inset:0; }
+  .chip{
+    background:rgba(9,13,15,0.84); backdrop-filter:blur(6px);
+    border:1px solid var(--panel-border); border-radius:14px; box-shadow:0 14px 30px -16px rgba(0,0,0,0.7);
+  }
+  .stack-bl{ position:fixed; z-index:5; left:18px; bottom:18px; display:flex; flex-direction:column; gap:14px; max-width:420px; }
+  .title{ max-width:420px; padding:16px 18px; }
+  .eyebrow{ font:500 11px "IBM Plex Mono",monospace; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); margin:0 0 8px; }
+  h1{ font:700 clamp(1.6rem,3vw,2.2rem)/1.05 "Space Grotesk",sans-serif; letter-spacing:-.02em; margin:0 0 8px; }
+  .title p{ font-size:13px; color:var(--ink-soft); margin:0; }
+  .list{ position:fixed; top:18px; right:18px; bottom:18px; width:300px; display:flex; flex-direction:column; }
+  .list h2{ font:500 10.5px "IBM Plex Mono",monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-faint); margin:0; padding:14px 16px 8px; }
+  #rows{ overflow-y:auto; padding:0 8px 8px; }
+  #rows::-webkit-scrollbar{ width:6px; } #rows::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.12); border-radius:4px; }
+  .row{ display:grid; grid-template-columns:26px 1fr 52px; gap:8px; align-items:center; padding:5px 8px; border-radius:8px; cursor:default; font-size:12.5px; }
+  .row.hl,.row:hover{ background:rgba(255,255,255,.06); }
+  .rk{ font:500 11px "IBM Plex Mono",monospace; color:var(--ink-faint); }
+  .nm{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .nm small{ display:block; color:var(--ink-faint); font-size:10.5px; }
+  .bar{ grid-column:2 / 4; height:3px; border-radius:2px; background:rgba(255,255,255,.06); margin-top:-2px; }
+  .bar i{ display:block; height:100%; background:var(--accent); border-radius:2px; }
+  .v{ font:600 11.5px "IBM Plex Mono",monospace; text-align:right; }
+  .note{ max-width:420px; padding:10px 14px; font-size:11px; color:var(--ink-faint); }
+  .note a{ color:var(--ink-soft); }
+  .ramp{ display:flex; align-items:center; gap:6px; margin:0 0 6px; }
+  .ramp i{ width:120px; height:7px; border-radius:4px; background:linear-gradient(90deg,#30123b,#3a9bb4,#a4fc3c,#fc8231,#7a0403); }
+  .trend{ position:fixed; top:18px; left:18px; width:300px; padding:14px 18px; }
+  .trend h2{ font:500 10.5px "IBM Plex Mono",monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-faint); margin:0 0 6px; }
+  .trend .big{ font:700 22px "Space Grotesk",sans-serif; }
+  .trend .big span{ font:500 12px "Inter",sans-serif; color:var(--ink-soft); }
+  #tip{ position:fixed; z-index:9; pointer-events:none; padding:8px 10px; font-size:12px; opacity:0; transition:opacity .1s; white-space:nowrap; }
+  #tip b{ font-family:"Space Grotesk",sans-serif; }
+  .land{ fill:var(--land); stroke:var(--land-line); stroke-width:.5; }
+  .dot{ fill:var(--accent); fill-opacity:.32; stroke:var(--accent); stroke-width:1; }
+  .dot.hl{ fill-opacity:.7; stroke:#fff; }
+  .lbl{ font:600 11px "Inter",sans-serif; fill:var(--ink); paint-order:stroke; stroke:#07090B; stroke-width:3px; stroke-linejoin:round; pointer-events:none; letter-spacing:.03em; }
+  @media (max-width:800px){ .list{ display:none; } }
+</style>
+
+<div id="map"><canvas id="density"></canvas></div>
+<div class="chip trend">
+  <h2>World container traffic</h2>
+  <div class="big" id="trendBig"></div>
+  <svg id="trendSvg" width="264" height="46"></svg>
+</div>
+<div class="chip list"><h2>Top 5 per continent · 2024 TEU (millions)</h2><div id="rows"></div></div>
+<div class="stack-bl">
+  <div class="chip title">
+    <p class="eyebrow">Container throughput · 2024</p>
+    <h1>The Busiest Ports</h1>
+    <p>The top 5 container ports on each continent, sized by twenty-foot-equivalent units (TEU) handled in 2024 — except Africa and South America, which only place one port apiece in the global ranking at all. The teal haze tracing the shipping lanes is real vessel-traffic density, built from AIS positions of every ship at sea between 2015 and 2021.</p>
+  </div>
+  <div class="chip note"><div class="ramp"><span>low</span><i></i><span>high traffic</span></div>Ports: <a href="https://en.wikipedia.org/wiki/List_of_busiest_container_ports">Wikipedia, List of busiest container ports</a> (2024 figures, compiled from port authorities). Locations from the linked articles; Singapore and Rotterdam placed by hand. World trend: <a href="https://data.worldbank.org/indicator/IS.SHP.GOOD.TU">World Bank, container port traffic</a>. Traffic density: <a href="https://datacatalog.worldbank.org/search/dataset/0037580/global-shipping-traffic-density">World Bank / IMF, Global Shipping Traffic Density</a> — AIS positions of all vessels, Jan 2015–Feb 2021, ~500m grid, log-scaled and sampled to ~37k points for this map. Bubble area ∝ TEU.</div>
+</div>
+<div class="chip" id="tip"></div>
+
+<script>
+var PORTS = [{"rank":1,"name":"Shanghai","country":"China","region":"East Asia","teu_k":51506,"lat":30.626,"lon":122.065},{"rank":2,"name":"Singapore","country":"Singapore","region":"Southeast Asia","teu_k":41124,"lat":1.265,"lon":103.82},{"rank":3,"name":"Ningbo-Zhoushan","country":"China","region":"East Asia","teu_k":39308,"lat":29.933,"lon":121.833},{"rank":4,"name":"Shenzhen","country":"China","region":"East Asia","teu_k":33380,"lat":22.5,"lon":113.883},{"rank":5,"name":"Qingdao","country":"China","region":"East Asia","teu_k":30870,"lat":36.083,"lon":120.317},{"rank":6,"name":"Guangzhou","country":"China","region":"East Asia","teu_k":26070,"lat":23.094,"lon":113.438},{"rank":7,"name":"Busan","country":"South Korea","region":"East Asia","teu_k":24402,"lat":35.104,"lon":129.079},{"rank":8,"name":"Tianjin","country":"China","region":"East Asia","teu_k":23290,"lat":38.976,"lon":117.787},{"rank":9,"name":"Jebel Ali (Dubai)","country":"United Arab Emirates","region":"West Asia","teu_k":15536,"lat":25.011,"lon":55.061},{"rank":10,"name":"Port Klang","country":"Malaysia","region":"Southeast Asia","teu_k":14645,"lat":3,"lon":101.4},{"rank":11,"name":"Rotterdam","country":"Netherlands","region":"Europe","teu_k":13820,"lat":51.95,"lon":4.05},{"rank":12,"name":"Hong Kong","country":"Hong Kong,  China","region":"East Asia","teu_k":13668,"lat":22.333,"lon":114.133},{"rank":13,"name":"Antwerp","country":"Belgium","region":"Europe","teu_k":13532,"lat":51.27,"lon":4.337},{"rank":14,"name":"Xiamen","country":"China","region":"East Asia","teu_k":12255,"lat":24.502,"lon":118.085},{"rank":15,"name":"Tanjung Pelepas","country":"Malaysia","region":"Southeast Asia","teu_k":12253,"lat":1.363,"lon":103.55},{"rank":16,"name":"Los Angeles","country":"United States","region":"North America","teu_k":10297,"lat":33.73,"lon":-118.263},{"rank":17,"name":"Tanger-Med","country":"Morocco","region":"North Africa","teu_k":10241,"lat":35.89,"lon":-5.501},{"rank":18,"name":"Taicang / Suzhou","country":"China","region":"East Asia","teu_k":9670,"lat":31.564,"lon":121.174},{"rank":19,"name":"Long Beach","country":"United States","region":"North America","teu_k":9650,"lat":33.768,"lon":-118.196},{"rank":20,"name":"Laem Chabang","country":"Thailand","region":"Southeast Asia","teu_k":9555,"lat":13.083,"lon":100.883},{"rank":21,"name":"Kaohsiung","country":"Taiwan","region":"East Asia","teu_k":9228,"lat":22.613,"lon":120.279},{"rank":22,"name":"Ho Chi Minh City","country":"Vietnam","region":"Southeast Asia","teu_k":9158,"lat":10.768,"lon":106.707},{"rank":23,"name":"Beibu Gulf","country":"China","region":"East Asia","teu_k":9020,"lat":21.702,"lon":108.613},{"rank":24,"name":"New York / New Jersey","country":"United States","region":"North America","teu_k":8698,"lat":40.668,"lon":-74.046},{"rank":25,"name":"Mundra","country":"India","region":"South Asia","teu_k":8217,"lat":22.746,"lon":69.7},{"rank":26,"name":"Tanjung Priok","country":"Indonesia","region":"Southeast Asia","teu_k":7827,"lat":-6.104,"lon":106.886},{"rank":27,"name":"Hamburg","country":"Germany","region":"Europe","teu_k":7800,"lat":53.53,"lon":9.97},{"rank":28,"name":"Colombo","country":"Sri Lanka","region":"South Asia","teu_k":7780,"lat":6.953,"lon":79.845},{"rank":29,"name":"Haiphong","country":"Vietnam","region":"Southeast Asia","teu_k":7151,"lat":20.865,"lon":106.684},{"rank":30,"name":"Cai Mep","country":"Vietnam","region":"Southeast Asia","teu_k":7083,"lat":10.386,"lon":107.085},{"rank":31,"name":"Jawaharlal Nehru","country":"India","region":"South Asia","teu_k":7053,"lat":18.95,"lon":72.95},{"rank":32,"name":"Rizhao","country":"China","region":"East Asia","teu_k":6710,"lat":35.417,"lon":119.527},{"rank":33,"name":"Lianyungang","country":"China","region":"East Asia","teu_k":6691,"lat":34.597,"lon":119.221},{"rank":34,"name":"Yingkou","country":"China","region":"East Asia","teu_k":5560,"lat":40.279,"lon":122.095},{"rank":35,"name":"Savannah","country":"United States","region":"North America","teu_k":5546,"lat":32.129,"lon":-81.152},{"rank":36,"name":"Manila","country":"Philippines","region":"Southeast Asia","teu_k":5503,"lat":14.597,"lon":120.954},{"rank":37,"name":"Santos","country":"Brazil","region":"South America","teu_k":5485,"lat":-23.982,"lon":-46.293},{"rank":38,"name":"Valencia","country":"Spain","region":"Europe","teu_k":5476,"lat":39.446,"lon":-0.32},{"rank":39,"name":"Abu Dhabi","country":"United Arab Emirates","region":"West Asia","teu_k":5421,"lat":24.833,"lon":54.667},{"rank":40,"name":"Dalian","country":"China","region":"East Asia","teu_k":5400,"lat":38.933,"lon":121.65},{"rank":41,"name":"Colón","country":"Panama","region":"Central America","teu_k":5395,"lat":9.357,"lon":-79.899},{"rank":42,"name":"Yantai","country":"China","region":"East Asia","teu_k":5090,"lat":37.533,"lon":121.383},{"rank":43,"name":"Piraeus","country":"Greece","region":"Europe","teu_k":4792,"lat":37.942,"lon":23.636},{"rank":44,"name":"Algeciras","country":"Spain","region":"Europe","teu_k":4713,"lat":36.136,"lon":-5.435},{"rank":45,"name":"Tokyo","country":"Japan","region":"East Asia","teu_k":4701,"lat":35.617,"lon":139.796},{"rank":46,"name":"Bremen","country":"Germany","region":"Europe","teu_k":4445,"lat":53.57,"lon":8.544},{"rank":47,"name":"Tanjung Perak","country":"Indonesia","region":"Southeast Asia","teu_k":4300,"lat":-7.198,"lon":112.723},{"rank":48,"name":"Houston","country":"United States","region":"North America","teu_k":4140,"lat":29.717,"lon":-95.25},{"rank":49,"name":"Dongguan","country":"China","region":"East Asia","teu_k":4018,"lat":23.021,"lon":113.752},{"rank":50,"name":"Balboa","country":"Panama","region":"Central America","teu_k":4014,"lat":8.95,"lon":-79.567}];
+// Top 5 per continent, from the same ranked 2024 list above. Only continent with 5+
+// ranked entries get 5 — Wikipedia's table only carries TEU figures through rank 51,
+// and within that, Africa and South America each have exactly one ranked port
+// (Tanger-Med, Santos); padding them to 5 would mean inventing numbers, so they're
+// shown with what's actually ranked instead.
+var TOP5_NAMES = ["Shanghai","Singapore","Ningbo-Zhoushan","Shenzhen","Qingdao","Rotterdam","Antwerp","Hamburg","Valencia","Piraeus","Los Angeles","Long Beach","New York / New Jersey","Savannah","Colón","Santos","Tanger-Med"];
+PORTS = PORTS.filter(function(p){ return TOP5_NAMES.indexOf(p.name)!==-1; });
+var DENSITY = []; // [lon, lat, t(0-1 log-normalized)] — real AIS traffic density, filled in below
+var TREND = [[2010, 547127645.26], [2011, 593376139.89], [2012, 623441761.259], [2013, 643970054.627], [2014, 675126025.766], [2015, 684527381.9602], [2016, 700903754.3662], [2017, 746691932.4302], [2018, 784294634.3772], [2019, 803124175.651], [2020, 791062136.625], [2021, 844570038], [2022, 850416540], [2023, 853611611], [2024, 913279048]]; // [year, world TEU] from World Bank IS.SHP.GOOD.TU
+// labeled ports: name -> [dx, dy, anchor]
+var LABELS = {"Shanghai":[16,-14,"start"],"Singapore":[12,14,"start"],"Ningbo-Zhoushan":[16,20,"start"],"Shenzhen":[-14,20,"end"],"Qingdao":[-14,-8,"end"],"Rotterdam":[-12,-16,"end"],"Antwerp":[12,16,"start"],"Hamburg":[12,-12,"start"],"Valencia":[-12,16,"end"],"Piraeus":[12,8,"start"],"Los Angeles":[-14,-10,"end"],"Long Beach":[14,14,"start"],"New York / New Jersey":[-14,-10,"end"],"Savannah":[14,10,"start"],"Colón":[12,16,"start"],"Santos":[12,14,"start"],"Tanger-Med":[-12,-14,"end"]};
+var fmt = function(k){ return (k/1000).toFixed(1); };
+var maxT = d3.max(PORTS, function(p){ return p.teu_k; });
+
+var rows = d3.select("#rows");
+PORTS.forEach(function(p){
+  var r = rows.append("div").attr("class","row").attr("data-n",p.name);
+  r.html('<span class="rk">'+p.rank+'</span><span class="nm">'+p.name+'<small>'+p.country+'</small></span><span class="v">'+fmt(p.teu_k)+'</span><div class="bar"><i style="width:'+(p.teu_k/maxT*100)+'%"></i></div>');
+  r.on("mouseenter", function(){ hl(p.name,true); }).on("mouseleave", function(){ hl(p.name,false); });
+});
+function hl(n,on){
+  d3.selectAll(".row").filter(function(){ return this.dataset.n===n; }).classed("hl",on);
+  d3.selectAll(".dot").filter(function(d){ return d.name===n; }).classed("hl",on).raise();
+}
+
+var densityColor = d3.scaleSequential(d3.interpolateTurbo).domain([0,1]);
+var svg, canvas, proj = d3.geoNaturalEarth1(), path = d3.geoPath(proj), land = null;
+function draw(){
+  var el = document.getElementById("map"), W = el.clientWidth, H = el.clientHeight;
+  if(W<50 || H<50 || !land) return;
+  if(!canvas){ canvas = document.getElementById("density"); }
+  if(!svg) svg = d3.select("#map").append("svg");
+  svg.attr("viewBox","0 0 "+W+" "+H);
+  var padR = W>800 ? 330 : 0;
+  proj.fitExtent([[20,60],[W-padR,H-60]], {type:"Sphere"});
+  var dpr = window.devicePixelRatio||1;
+  canvas.width = W*dpr; canvas.height = H*dpr; canvas.style.width=W+"px"; canvas.style.height=H+"px";
+  var ctx = canvas.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  DENSITY.forEach(function(p){
+    var xy = proj([p[0],p[1]]); if(!xy) return;
+    ctx.strokeStyle = densityColor(p[2]);
+    ctx.globalAlpha = 0.15 + 0.55*p[2];
+    ctx.lineWidth = 0.6 + 0.8*p[2];
+    ctx.beginPath(); ctx.moveTo(xy[0]-1-p[2], xy[1]); ctx.lineTo(xy[0]+1+p[2], xy[1]); ctx.stroke();
+  });
+  svg.selectAll("*").remove();
+  svg.append("g").selectAll("path").data(land.features).join("path").attr("class","land").attr("d",path);
+  var R = Math.max(14, Math.min(34, W/42));
+  var big = PORTS.slice().sort(function(a,b){ return b.teu_k-a.teu_k; });
+  svg.append("g").selectAll("circle").data(big).join("circle").attr("class","dot")
+    .attr("cx",function(d){ return proj([d.lon,d.lat])[0]; }).attr("cy",function(d){ return proj([d.lon,d.lat])[1]; })
+    .attr("r",function(d){ return Math.sqrt(d.teu_k/maxT)*R; })
+    .on("mouseenter",function(e,d){ hl(d.name,true); tip(e,d); }).on("mousemove",function(e,d){ tip(e,d); })
+    .on("mouseleave",function(e,d){ hl(d.name,false); document.getElementById("tip").style.opacity=0; });
+  svg.append("g").selectAll("text").data(PORTS.filter(function(p){ return LABELS[p.name]; })).join("text").attr("class","lbl")
+    .attr("x",function(d){ return proj([d.lon,d.lat])[0]+LABELS[d.name][0]; }).attr("y",function(d){ return proj([d.lon,d.lat])[1]+LABELS[d.name][1]; })
+    .attr("text-anchor",function(d){ return LABELS[d.name][2]; }).text(function(d){ return d.name; });
+}
+function tip(e,d){
+  var t = document.getElementById("tip");
+  t.innerHTML = '<b>#'+d.rank+' '+d.name+'</b><br>'+d.country+' · '+fmt(d.teu_k)+'M TEU';
+  t.style.left = (e.clientX+14)+"px"; t.style.top = (e.clientY+14)+"px"; t.style.opacity = 1;
+}
+(function(){
+  var first = TREND[0][1], last = TREND[TREND.length-1][1];
+  document.getElementById("trendBig").innerHTML = "+"+Math.round((last/first-1)*100)+"%<span> since "+TREND[0][0]+"</span>";
+  var w=264,h=46, x=d3.scaleLinear().domain(d3.extent(TREND,function(d){return d[0];})).range([2,w-2]);
+  var y=d3.scaleLinear().domain([0,d3.max(TREND,function(d){return d[1];})]).range([h-4,4]);
+  var line=d3.line().x(function(d){return x(d[0]);}).y(function(d){return y(d[1]);});
+  var s=d3.select("#trendSvg");
+  s.append("path").attr("d",line(TREND)).attr("fill","none").attr("stroke","var(--accent)").attr("stroke-width",2);
+  s.append("circle").attr("cx",x(TREND[TREND.length-1][0])).attr("cy",y(last)).attr("r",3).attr("fill","var(--accent)");
+})();
+fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(function(r){ return r.json(); }).then(function(w){
+  land = topojson.feature(w, w.objects.countries); draw();
+});
+fetch("./density.json").then(function(r){ return r.json(); }).then(function(d){ DENSITY = d; draw(); });
+new ResizeObserver(draw).observe(document.getElementById("map"));
+</script>
