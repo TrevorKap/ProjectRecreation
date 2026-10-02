@@ -1,0 +1,385 @@
+<meta charset="utf-8">
+<title>Midnight Transit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<style>
+  :root{
+    --bg:#05060B;
+    --panel-border:rgba(130,190,255,0.18);
+    --ink:#EAF3FF;
+    --ink-soft:#9FB0D9;
+    --ink-faint:#5E6C93;
+    --line:rgba(130,190,255,0.10);
+    --night:#33D6FF;
+    --hub:#FF2E9A;
+    --venue:#FFB454;
+    --land:#101526;
+    --land-line:#232C4A;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 10% -8%, rgba(51,214,255,0.10), transparent 60%),
+      radial-gradient(ellipse 900px 550px at 95% 6%, rgba(255,46,154,0.08), transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Manrope", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size:16px; line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  @media (prefers-reduced-motion: reduce){ *{animation-duration:0.01ms !important; transition-duration:0.01ms !important;} }
+
+  #mapFrame{ position:fixed; inset:0; background:#03040A; z-index:0; }
+  #world{ position:absolute; inset:0; width:100%; height:100%; }
+  #world .sphere{ fill:#080B16; stroke:rgba(130,190,255,0.12); stroke-width:1; }
+  #world .graticule{ fill:none; stroke:rgba(130,190,255,0.04); stroke-width:0.5; }
+  #world .land{ fill:var(--land); stroke:var(--land-line); stroke-width:0.5; stroke-linejoin:round; }
+  #world .city-glow{ pointer-events:none; opacity:0.30; }
+  #world .city-core{ cursor:pointer; stroke:#03040A; stroke-width:1; }
+  #world .city-core.sel{ stroke:var(--ink); stroke-width:1.5; }
+  #world .city-label{
+    font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:10px; font-weight:600;
+    fill:var(--ink-soft); stroke:#03040A; stroke-width:3px; stroke-linejoin:round; paint-order:stroke fill;
+    pointer-events:none;
+  }
+  #world .city-label.sel{ fill:var(--ink); }
+
+  @keyframes pulseGlow{ 0%,100%{ opacity:0.55; } 50%{ opacity:1; } }
+
+  .panel{
+    position:fixed;
+    background:rgba(9,12,22,0.85);
+    backdrop-filter:blur(10px);
+    border:1px solid var(--panel-border);
+    border-radius:14px;
+    box-shadow:0 20px 50px -20px rgba(0,0,0,0.8), 0 0 40px -18px rgba(51,214,255,0.2);
+    z-index:10;
+  }
+
+  .panel-hero{ top:20px; left:20px; width:360px; padding:18px 20px; }
+  .eyebrow{
+    font-family:"IBM Plex Mono", ui-monospace, monospace;
+    font-size:11px; letter-spacing:0.18em; text-transform:uppercase;
+    color:var(--night); margin:0 0 8px;
+    text-shadow:0 0 10px rgba(51,214,255,0.5);
+  }
+  .eyebrow::before{ content:"◆ "; color:var(--hub); }
+  h1{
+    font-family:"Sora", ui-sans-serif, system-ui, sans-serif;
+    font-weight:800; font-size:1.7rem; line-height:1.04; letter-spacing:-0.02em; margin:0 0 10px;
+    background:linear-gradient(90deg, var(--night) 0%, #B27CFF 55%, var(--hub) 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 0 18px rgba(255,46,154,0.25));
+  }
+  .dek{ font-size:0.85rem; color:var(--ink-soft); margin:0; }
+  .dek strong{ color:var(--ink); font-weight:600; }
+
+  details.notes{ margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
+  details.notes summary{
+    cursor:pointer; list-style:none;
+    font-family:"IBM Plex Mono"; font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase;
+    color:var(--ink-faint);
+  }
+  details.notes summary::-webkit-details-marker{ display:none; }
+  details.notes summary::before{ content:"▸ "; }
+  details.notes[open] summary::before{ content:"▾ "; }
+  details.notes .notes-body{
+    margin-top:8px; max-height:38vh; overflow-y:auto;
+    font-size:11.5px; color:var(--ink-faint); line-height:1.5;
+  }
+  details.notes .notes-body p{ margin:0 0 8px; }
+  details.notes .notes-body a{ color:var(--ink-soft); }
+
+  .clock{
+    display:flex; align-items:center; gap:10px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line);
+    font-family:"IBM Plex Mono"; font-size:11px; color:var(--ink-faint);
+  }
+  .clock svg{ flex:none; }
+  .clock b{ color:var(--night); }
+
+  :root{ --city-w:560px; }
+  .dock{ position:fixed; left:20px; right:calc(var(--city-w) + 40px); bottom:20px; z-index:10; }
+  #cityResize{
+    position:fixed; top:20px; bottom:20px; right:calc(var(--city-w) + 14px); width:12px; z-index:11;
+    cursor:ew-resize; touch-action:none; display:flex; align-items:center; justify-content:center;
+  }
+  #cityResize::before{ content:""; width:4px; height:48px; border-radius:2px; background:var(--panel-border); transition:background .15s; }
+  #cityResize:hover::before, #cityResize.drag::before{ background:var(--night); box-shadow:0 0 8px var(--night); }
+  .dock .panel{ position:relative; padding:10px 14px; display:flex; gap:8px; overflow-x:auto; }
+  .city-chip{
+    flex:none; display:flex; align-items:center; gap:7px; padding:7px 12px; border-radius:20px;
+    border:1px solid var(--line); cursor:pointer; font-size:12px; color:var(--ink-soft);
+    white-space:nowrap;
+  }
+  .city-chip:hover{ border-color:var(--panel-border); }
+  .city-chip.sel{ border-color:var(--night); color:var(--ink); background:rgba(51,214,255,0.08); }
+  .city-chip i{ width:8px; height:8px; border-radius:50%; background:var(--night); flex:none; box-shadow:0 0 6px var(--night); }
+
+  .panel-city{ top:20px; right:20px; bottom:20px; width:var(--city-w); padding:16px 18px; display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+  .city-head .name{ font-family:"Sora"; font-weight:700; font-size:19px; }
+  .city-head .sub{ font-family:"IBM Plex Mono"; font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-faint); margin-top:2px; }
+
+  .stat-row{ display:flex; gap:10px; }
+  .stat{ flex:1; padding:8px 10px; border:1px solid var(--line); border-radius:10px; }
+  .stat .n{ font-family:"Sora"; font-weight:700; font-size:17px; }
+  .stat .l{ font-family:"IBM Plex Mono"; font-size:9.5px; letter-spacing:0.05em; text-transform:uppercase; color:var(--ink-faint); margin-top:2px; }
+  .stat.night .n{ color:var(--night); } .stat.venue .n{ color:var(--venue); } .stat.hub .n{ color:var(--hub); }
+
+  .inset-frame{ flex:1; min-height:0; border:1px solid var(--line); border-radius:10px; background:#03040A; overflow:hidden; position:relative; }
+  .inset-frame svg{ display:block; width:100%; height:100%; }
+  .inset-night-layer{ filter:drop-shadow(0 0 2.5px var(--night)); animation:pulseGlow 2.4s ease-in-out infinite; }
+  .inset-pt-night{ fill:var(--night); }
+  .inset-pt-venue{ fill:var(--venue); opacity:0.85; }
+  .inset-pt-hub{ fill:none; stroke:var(--hub); stroke-width:1.6; filter:drop-shadow(0 0 5px var(--hub)); }
+  .inset-boundary{ fill:rgba(130,190,255,0.04); stroke:rgba(130,190,255,0.5); stroke-width:1; stroke-linejoin:round; }
+  .inset-water{ fill:rgba(40,110,190,0.35); stroke:rgba(80,150,220,0.4); stroke-width:0.5; }
+  .inset-coastline{ fill:none; stroke:rgba(80,150,220,0.55); stroke-width:1; stroke-linejoin:round; }
+  .inset-hub-label{
+    font-family:"IBM Plex Mono"; font-size:9px; fill:var(--ink);
+    stroke:#03040A; stroke-width:3px; stroke-linejoin:round; paint-order:stroke fill;
+  }
+
+  .legend{ display:flex; gap:14px; flex-wrap:wrap; font-size:11px; color:var(--ink-soft); }
+  .leg-row{ display:flex; align-items:center; gap:6px; }
+  .leg-swatch{ width:8px; height:8px; border-radius:50%; flex:none; }
+
+  .empty{ display:flex; align-items:center; justify-content:center; height:100%; color:var(--ink-faint); font-size:12px; font-family:"IBM Plex Mono"; text-align:center; padding:20px; }
+
+  @media (max-width:900px){
+    .panel-hero{ width:min(88vw,360px); }
+    .dock{ right:20px; bottom:calc(20px + 34vh + 10px); }
+    .panel-city{ left:20px; right:20px; top:auto; bottom:20px; height:34vh; width:auto; }
+    #cityResize{ display:none; }
+  }
+</style>
+
+<div id="mapFrame">
+  <svg id="world" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+
+<div class="panel panel-hero">
+  <p class="eyebrow">Midnight Transit</p>
+  <h1>Nocturnal Footprints of Megacities</h1>
+  <p class="dek">What still moves between <strong>midnight and 5&nbsp;a.m.</strong> across seven cities &mdash; the night&#8209;bus networks, the subways that never close, and the 24&#8209;hour venues that keep the lights on for night&#8209;shift workers, late logistics, and nightlife.</p>
+  <div class="clock" id="clockRow">
+    <svg viewBox="0 0 40 40" width="40" height="40">
+      <circle cx="20" cy="20" r="17" fill="none" stroke="rgba(130,190,255,0.18)" stroke-width="2"/>
+      <path d="M20 20 L20 4 A16 16 0 0 1 33.8 12" fill="none" stroke="var(--night)" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="20" cy="20" r="1.6" fill="var(--ink)"/>
+    </svg>
+    <span><b>00:00&ndash;05:00</b> local &mdash; the window this map isolates</span>
+  </div>
+  <details class="notes">
+    <summary>Sources &amp; methodology</summary>
+    <div class="notes-body">
+      <p>Every point on this map is real, fetched live from <a href="https://overpass-api.de" target="_blank" rel="noopener">OpenStreetMap via Overpass</a> &mdash; no synthetic or simulated data. Two city types: cities with a distinct <b>night&#8209;bus network</b> (Paris Noctilien, London Night Buses, Berlin Nachtbus, Hong Kong night routes, Barcelona Nitbus) show stops tagged <code>route_ref</code> for an "N"&#8209;prefixed overnight line; cities whose <b>subway never fully closes</b> (New York, Chicago) show all <code>station=subway</code> stops instead, since there is no separate night network to isolate.</p>
+      <p><b>24/7 venues</b> are OSM points tagged <code>opening_hours=24/7</code> (amenity/shop), capped at 300 per city for weight. The <b>hub</b> marker is one well-known, well-connected interchange per city, added for visual orientation, not derived from a ranking.</p>
+      <p>Each city panel's basemap &mdash; the outline, rivers/lakes, and coastline &mdash; is real too: the city boundary comes from <a href="https://nominatim.openstreetmap.org" target="_blank" rel="noopener">Nominatim</a>'s administrative polygon, water bodies and shoreline from OSM <code>natural=water</code>/<code>natural=coastline</code> via Overpass, so you can see exactly where each cluster of stops sits relative to the city's edge and its water.</p>
+      <p>One honest gap: the brief called for anonymized aggregated mobile-location data to show human movement directly &mdash; no free, keyless source of that exists, so this map relies on real transit-network geometry and venue tagging as the observable proxy for nocturnal activity instead of fabricating a movement layer.</p>
+      <p>World basemap: Natural Earth 1:110m via <a href="https://github.com/topojson/world-atlas" target="_blank" rel="noopener">world-atlas</a> TopoJSON, rendered client-side with D3 &mdash; no map API or token.</p>
+    </div>
+  </details>
+</div>
+
+<div class="dock">
+  <div class="panel" id="chipRow"></div>
+</div>
+
+<div id="cityResize" title="Drag to resize"></div>
+<div class="panel panel-city" id="cityPanel">
+  <div class="empty">Loading night networks&hellip;</div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var NIGHT_LABEL = { night_bus: "Night-bus stops", subway_all: "24-hr subway stations" };
+
+  var svg = d3.select("#world");
+  var projection = d3.geoNaturalEarth1();
+  var path = d3.geoPath(projection);
+  var mapFrame = document.getElementById("mapFrame");
+  var W, H;
+
+  svg.append("path").attr("class","sphere").datum({type:"Sphere"});
+  svg.append("path").attr("class","graticule").datum(d3.geoGraticule10());
+  var gLand = svg.append("g");
+  var gCities = svg.append("g");
+  var landFeatures = null;
+  var cities = null, order = [], selected = null;
+  var pointData = [];
+
+  function layout(){
+    var r = mapFrame.getBoundingClientRect();
+    W = Math.max(320, r.width); H = Math.max(320, r.height);
+    svg.attr("viewBox","0 0 " + W + " " + H);
+    var margin = Math.min(W,H) * 0.06;
+    projection.fitExtent([[margin,margin],[W-margin,H-margin]], {type:"Sphere"});
+    redraw();
+  }
+  function redraw(){
+    svg.select(".sphere").attr("d",path);
+    svg.select(".graticule").attr("d",path);
+    if(landFeatures) gLand.selectAll("path").attr("d",path);
+    pointData.forEach(function(d){ d.pos = projection([d.c.lon, d.c.lat]); });
+    gCities.selectAll(".city-glow").attr("cx",function(d){return d.pos[0];}).attr("cy",function(d){return d.pos[1];});
+    gCities.selectAll(".city-core").attr("cx",function(d){return d.pos[0];}).attr("cy",function(d){return d.pos[1];});
+    gCities.selectAll(".city-label").attr("x",function(d){return d.pos[0];}).attr("y",function(d){return d.pos[1] - d.r - 6;});
+  }
+
+  fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json")
+    .then(function(r){ return r.json(); })
+    .then(function(topo){
+      landFeatures = topojson.feature(topo, topo.objects.countries).features;
+      gLand.selectAll("path").data(landFeatures).enter().append("path").attr("class","land");
+      redraw();
+    });
+
+  fetch("data/cities.json").then(function(r){ return r.json(); }).then(function(data){
+    cities = data;
+    order = Object.keys(cities);
+    var counts = order.map(function(k){ return cities[k].night.length + cities[k].venues.length; });
+    var rScale = d3.scaleSqrt().domain([d3.min(counts)||1, d3.max(counts)||1]).range([5,13]);
+
+    pointData = order.map(function(k){ return { key:k, c:cities[k], r: rScale(cities[k].night.length + cities[k].venues.length) }; });
+
+    gCities.selectAll(".city-glow").data(pointData).enter().append("circle")
+      .attr("class","city-glow").attr("r", function(d){ return d.r*2.2; }).attr("fill","var(--night)");
+    gCities.selectAll(".city-core").data(pointData).enter().append("circle")
+      .attr("class","city-core").attr("r", function(d){ return d.r; }).attr("fill","var(--night)")
+      .on("click", function(event,d){ selectCity(d.key); })
+      .style("animation","pulseGlow 2.6s ease-in-out infinite");
+    gCities.selectAll(".city-label").data(pointData).enter().append("text")
+      .attr("class","city-label").attr("text-anchor","middle").text(function(d){ return d.c.name; });
+
+    var chipRow = document.getElementById("chipRow");
+    chipRow.innerHTML = order.map(function(k){
+      return '<div class="city-chip" data-key="'+k+'"><i></i>'+cities[k].name+'</div>';
+    }).join("");
+    chipRow.querySelectorAll(".city-chip").forEach(function(el){
+      el.addEventListener("click", function(){ selectCity(el.dataset.key); });
+    });
+
+    layout();
+    selectCity(order[0]);
+  });
+
+  function selectCity(key){
+    selected = key;
+    gCities.selectAll(".city-core").classed("sel", function(d){ return d.key===key; });
+    gCities.selectAll(".city-label").classed("sel", function(d){ return d.key===key; });
+    document.querySelectorAll(".city-chip").forEach(function(el){
+      el.classList.toggle("sel", el.dataset.key===key);
+    });
+    renderCityPanel(cities[key]);
+  }
+
+  function renderCityPanel(c){
+    var panel = document.getElementById("cityPanel");
+    panel.innerHTML =
+      '<div class="city-head"><div class="name">'+c.name+'</div><div class="sub">'+c.country+' &middot; '+NIGHT_LABEL[c.mode]+'</div></div>' +
+      '<div class="stat-row">' +
+        '<div class="stat night"><div class="n">'+c.night.length+'</div><div class="l">Night stops</div></div>' +
+        '<div class="stat venue"><div class="n">'+c.venues.length+'</div><div class="l">24/7 venues</div></div>' +
+        '<div class="stat hub"><div class="n">1</div><div class="l">Major hub</div></div>' +
+      '</div>' +
+      '<div class="inset-frame" id="insetFrame"><svg id="insetSvg" xmlns="http://www.w3.org/2000/svg"></svg></div>' +
+      '<div class="legend">' +
+        '<span class="leg-row"><span class="leg-swatch" style="background:rgba(40,110,190,0.6);border-radius:3px;width:10px;height:7px"></span>Water</span>' +
+        '<span class="leg-row"><span class="leg-swatch" style="background:var(--night)"></span>'+NIGHT_LABEL[c.mode]+'</span>' +
+        '<span class="leg-row"><span class="leg-swatch" style="background:var(--venue)"></span>24/7 venue</span>' +
+        '<span class="leg-row"><span class="leg-swatch" style="background:var(--hub);border:1px solid var(--hub)"></span>Hub</span>' +
+      '</div>';
+    drawInset(c);
+  }
+
+  /* Nominatim polygons aren't always wound the way d3-geo's spherical math expects;
+     a flipped ring makes d3 treat the boundary as "everything except the city",
+     which blows up fitExtent's scale. Reverse rings when the computed area says so. */
+  function fixWinding(geom){
+    var g = JSON.parse(JSON.stringify(geom));
+    if (d3.geoArea({type:"Feature", geometry:g}) > 2*Math.PI){
+      var reverseRings = function(rings){ return rings.map(function(ring){ return ring.slice().reverse(); }); };
+      if (g.type === "Polygon") g.coordinates = reverseRings(g.coordinates);
+      else if (g.type === "MultiPolygon") g.coordinates = g.coordinates.map(reverseRings);
+    }
+    return g;
+  }
+
+  function drawInset(c){
+    var frame = document.getElementById("insetFrame");
+    var svgI = d3.select("#insetSvg");
+    var r = frame.getBoundingClientRect();
+    var w = Math.max(200, r.width), h = Math.max(200, r.height);
+    svgI.attr("viewBox","0 0 "+w+" "+h);
+    svgI.selectAll("*").remove();
+
+    var allPts = c.night.concat(c.venues).concat([[c.hub.lon, c.hub.lat]]);
+    var proj = d3.geoMercator();
+    var boundaryFeature = c.boundary ? { type:"Feature", geometry:fixWinding(c.boundary) } : null;
+    var fc = {
+      type:"FeatureCollection",
+      features: allPts.map(function(p){ return {type:"Feature", geometry:{type:"Point", coordinates:p}}; })
+        .concat(boundaryFeature ? [boundaryFeature] : [])
+    };
+    proj.fitExtent([[16,16],[w-16,h-16]], fc);
+    var pathGen = d3.geoPath(proj);
+
+    if(c.water && c.water.length){
+      svgI.selectAll(".inset-water").data(c.water).enter().append("path")
+        .attr("class","inset-water")
+        .attr("d", function(ring){ return pathGen(fixWinding({type:"Polygon", coordinates:[ring]})); });
+    }
+
+    if(boundaryFeature){
+      svgI.append("path").attr("class","inset-boundary").attr("d", pathGen(boundaryFeature));
+    }
+
+    if(c.coastline && c.coastline.length){
+      svgI.selectAll(".inset-coastline").data(c.coastline).enter().append("path")
+        .attr("class","inset-coastline")
+        .attr("d", function(line){ return pathGen({type:"LineString", coordinates:line}); });
+    }
+
+    svgI.selectAll(".inset-pt-venue").data(c.venues).enter().append("circle")
+      .attr("class","inset-pt-venue").attr("r",1.4)
+      .attr("cx",function(d){return proj(d)[0];}).attr("cy",function(d){return proj(d)[1];});
+    var nightLayer = svgI.append("g").attr("class","inset-night-layer");
+    nightLayer.selectAll(".inset-pt-night").data(c.night).enter().append("circle")
+      .attr("class","inset-pt-night").attr("r",2)
+      .attr("cx",function(d){return proj(d)[0];}).attr("cy",function(d){return proj(d)[1];});
+    var hp = proj([c.hub.lon, c.hub.lat]);
+    svgI.append("circle").attr("class","inset-pt-hub").attr("r",8).attr("cx",hp[0]).attr("cy",hp[1]);
+    svgI.append("text").attr("class","inset-hub-label").attr("x",hp[0]+12).attr("y",hp[1]+3).text(c.hub.name);
+  }
+
+  layout();
+  document.fonts.ready.then(layout);
+  var handle = document.getElementById("cityResize");
+  handle.addEventListener("pointerdown", function(e){
+    handle.setPointerCapture(e.pointerId);
+    handle.classList.add("drag");
+  });
+  handle.addEventListener("pointermove", function(e){
+    if(!handle.classList.contains("drag")) return;
+    var w = window.innerWidth - 20 - e.clientX;
+    w = Math.max(320, Math.min(w, window.innerWidth * 0.8));
+    document.documentElement.style.setProperty("--city-w", w + "px");
+  });
+  handle.addEventListener("pointerup", function(){
+    handle.classList.remove("drag");
+    if(selected) drawInset(cities[selected]);
+  });
+
+  var resizeTimer=null;
+  window.addEventListener("resize", function(){
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function(){ layout(); if(selected) drawInset(cities[selected]); }, 150);
+  });
+})();
+</script>
