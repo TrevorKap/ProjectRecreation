@@ -1,0 +1,347 @@
+<meta charset="utf-8">
+<title>Busiest Ports of Pacific Asia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#16232E; --ink-soft:#51606D; --ink-faint:#8B96A0;
+    --paper:#FBF9F5; --panel:#FFFFFF; --line:#E4E0D5;
+    --ocean:#142C42; --ocean-soft:#24486A; --neighbor:#D9D4C6;
+    --port:#D6432A;
+    --font-head:'Archivo',system-ui,sans-serif;
+    --font-body:'IBM Plex Sans',system-ui,sans-serif;
+    --font-num:'IBM Plex Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  body{background:var(--paper);color:var(--ink);font-family:var(--font-body);padding:clamp(16px,4vw,48px) 0}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+
+  .eyebrow{font:600 12px/1 var(--font-body);letter-spacing:.14em;text-transform:uppercase;
+    color:var(--port);display:flex;align-items:center;gap:10px;margin:0 0 14px}
+  .eyebrow::before{content:"";width:28px;height:2px;background:var(--port);display:inline-block}
+  h1{font:800 clamp(30px,4.6vw,50px)/1.06 var(--font-head);letter-spacing:-.01em;
+    margin:0 0 14px;text-wrap:balance;max-width:20ch}
+  .dek{font:400 17px/1.55 var(--font-body);color:var(--ink-soft);max-width:64ch;margin:0 0 34px}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);
+    border:1px solid var(--line);margin-bottom:30px;border-radius:10px;overflow:hidden}
+  .stat{background:var(--panel);padding:20px 18px}
+  .stat b{display:block;font:700 clamp(22px,2.6vw,30px)/1 var(--font-num);
+    font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .stat span{display:block;font:500 12.5px/1.4 var(--font-body);color:var(--ink-soft);margin-top:7px}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:22px 22px 18px;margin-bottom:30px}
+  .card-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+    margin-bottom:14px;flex-wrap:wrap}
+  .card-head h2{font:700 15px/1 var(--font-head);letter-spacing:.02em;text-transform:uppercase;margin:0}
+  .card-head p{font:500 12.5px/1 var(--font-body);color:var(--ink-faint);margin:0}
+  .mapbox{position:relative;border-radius:9px;overflow:hidden;border:1px solid var(--line)}
+  svg.map{display:block;width:100%;height:auto;background:var(--ocean)}
+  .map text{font-family:var(--font-body)}
+  .bub{cursor:pointer;transition:opacity .15s}
+  .map.focus .bub{opacity:.28}
+  .map.focus .bub.on{opacity:1}
+  .tip{position:absolute;pointer-events:none;background:rgba(14,26,38,.96);color:#fff;
+    font:500 12px/1.4 var(--font-body);padding:8px 10px;border-radius:7px;white-space:nowrap;
+    transform:translate(12px,12px);z-index:2}
+  .tip b{font-family:var(--font-head);font-weight:700}
+  .tip[hidden]{display:none}
+
+  .legend{display:flex;flex-wrap:wrap;gap:26px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .legend-group{display:flex;flex-direction:column;gap:8px}
+  .legend-group h3{font:600 10.5px/1 var(--font-body);letter-spacing:.1em;text-transform:uppercase;
+    color:var(--ink-faint);margin:0 0 2px}
+  .grad-bar{width:200px;height:10px;border-radius:3px;
+    background:linear-gradient(90deg,#EFE7CE 0%,#CDB77B 38%,#9C7A4C 66%,#6E5738 100%)}
+  .grad-ticks{position:relative;width:200px;height:14px;font:500 10.5px var(--font-body);color:var(--ink-faint)}
+  .grad-ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+  .grad-ticks span:first-child{transform:none}
+  .grad-ticks span:last-child{transform:translateX(-100%)}
+  .legend-row{display:flex;align-items:center;gap:8px;font:500 12.5px/1.2 var(--font-body);color:var(--ink-soft)}
+  .sw{width:16px;height:16px;border-radius:50%;background:var(--neighbor);border:1px solid #c7c1b2}
+
+  .rank-head h2{font:800 22px/1.15 var(--font-head);margin:0 0 4px}
+  .rank-head p{font:400 14.5px/1.5 var(--font-body);color:var(--ink-soft);margin:0 0 16px;max-width:62ch}
+  .rows{columns:2;column-gap:36px}
+  .row{display:grid;grid-template-columns:26px 1fr auto;grid-template-rows:auto 5px;column-gap:10px;row-gap:5px;
+    align-items:baseline;padding:9px 0;break-inside:avoid;border-bottom:1px solid var(--line);cursor:default}
+  .row.on{background:#FBEFEA}
+  .rk{font:600 12px var(--font-num);color:var(--ink-faint);font-variant-numeric:tabular-nums}
+  .nm{font:600 13.5px var(--font-body);color:var(--ink)}
+  .nm small{font:400 11.5px var(--font-body);color:var(--ink-faint);margin-left:7px}
+  .v{font:600 13px var(--font-num);font-variant-numeric:tabular-nums;color:var(--ink)}
+  .bar{grid-column:2 / 4;height:5px;background:#F0ECE2;border-radius:3px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--port);border-radius:3px}
+
+  footer{margin-top:30px;border-top:1px solid var(--line);padding-top:16px;
+    font:500 11.5px/1.55 var(--font-body);color:var(--ink-faint)}
+
+  @media (max-width:700px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .rows{columns:1}
+  }
+</style>
+
+<div class="wrap">
+  <p class="eyebrow">Pacific Asia &middot; Container Port Ranking</p>
+  <h1>Where Asia's Containers Move</h1>
+  <p class="dek">Of the world's 50 busiest container ports, 29 sit on this stretch of coast
+    between India and Japan &mdash; across China, Southeast Asia, Korea, Taiwan and Japan.
+    Each bubble is sized by 2024 container volume.</p>
+
+  <div class="stats">
+    <div class="stat"><b id="s1">&ndash;</b><span>of the world's 50 busiest container ports are on this map</span></div>
+    <div class="stat"><b id="s2">&ndash;</b><span>containers (TEU) handled by those ports in 2024</span></div>
+    <div class="stat"><b id="s3">&ndash;</b><span>of all container port throughput worldwide</span></div>
+    <div class="stat"><b id="s4">&ndash;</b><span>Singapore, the busiest port outside China</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>Busiest container ports, 2024</h2>
+      <p>Bubble area = TEU handled &middot; hover for detail</p>
+    </div>
+    <div class="mapbox" id="mapbox">
+      <svg class="map" id="map" viewBox="0 0 1204 1339" xmlns="http://www.w3.org/2000/svg" role="img"
+        aria-label="Map of the busiest container ports in China and Southeast Asia, sized by 2024 volume"></svg>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <div class="legend">
+      <div class="legend-group">
+        <h3>Topography (China &amp; Southeast Asia)</h3>
+        <div class="grad-bar"></div>
+        <div class="grad-ticks"><span style="left:0">0 m</span><span style="left:38%">1,000</span><span style="left:66%">2,500</span><span style="left:100%">5,000+ m</span></div>
+      </div>
+      <div class="legend-group">
+        <h3>Other countries</h3>
+        <div class="legend-row"><span class="sw"></span>No relief shown</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="rank-head">
+      <h2>The ranking</h2>
+      <p>Every port on the map, in order of the 2024 global ranking. Millions of TEU (twenty-foot-equivalent units).</p>
+    </div>
+    <div class="rows" id="rows"></div>
+  </div>
+
+  <footer>
+    Port volumes: 2024 TEU, world top-50 ranking (Wikipedia, &ldquo;List of busiest container ports&rdquo;) &middot;
+    World total: World Bank, container port traffic (IS.SHP.GOOD.TU), 913M TEU in 2024 &middot;
+    Hong Kong is shown with China &middot; Elevation: AWS Terrain Tiles &middot; Outlines: Eurostat GISCO.
+    Port figures follow each port's own reporting method, so cross-port comparisons are approximate.
+  </footer>
+</div>
+
+<script>
+(function(){
+  var PORTS = [
+    {rank:1,name:"Shanghai",country:"China",teu:51506,lat:30.626,lon:122.065,lab:"r"},
+    {rank:2,name:"Singapore",country:"Singapore",teu:41124,lat:1.265,lon:103.82,lab:"r"},
+    {rank:3,name:"Ningbo-Zhoushan",country:"China",teu:39308,lat:29.933,lon:121.833,lab:"r"},
+    {rank:4,name:"Shenzhen",country:"China",teu:33380,lat:22.5,lon:113.883,lab:"r"},
+    {rank:5,name:"Qingdao",country:"China",teu:30870,lat:36.083,lon:120.317,lab:"r"},
+    {rank:6,name:"Guangzhou",country:"China",teu:26070,lat:23.094,lon:113.438,lab:"l"},
+    {rank:7,name:"Busan",country:"South Korea",teu:24402,lat:35.104,lon:129.079,lab:"r"},
+    {rank:8,name:"Tianjin",country:"China",teu:23290,lat:38.976,lon:117.787,lab:"l"},
+    {rank:10,name:"Port Klang",country:"Malaysia",teu:14645,lat:3.0,lon:101.4,lab:"l"},
+    {rank:12,name:"Hong Kong",country:"China",teu:13668,lat:22.333,lon:114.133,lab:"r"},
+    {rank:14,name:"Xiamen",country:"China",teu:12255,lat:24.502,lon:118.085,lab:"l"},
+    {rank:15,name:"Tanjung Pelepas",country:"Malaysia",teu:12253,lat:1.363,lon:103.55,lab:"l"},
+    {rank:18,name:"Taicang / Suzhou",country:"China",teu:9670,lat:31.564,lon:121.174,lab:null},
+    {rank:20,name:"Laem Chabang",country:"Thailand",teu:9555,lat:13.083,lon:100.883,lab:"l"},
+    {rank:21,name:"Kaohsiung",country:"Taiwan",teu:9228,lat:22.613,lon:120.279,lab:"r"},
+    {rank:22,name:"Ho Chi Minh City",country:"Vietnam",teu:9158,lat:10.768,lon:106.707,lab:"l"},
+    {rank:23,name:"Beibu Gulf",country:"China",teu:9020,lat:21.702,lon:108.613,lab:null},
+    {rank:26,name:"Tanjung Priok",country:"Indonesia",teu:7827,lat:-6.104,lon:106.886,lab:"l"},
+    {rank:29,name:"Haiphong",country:"Vietnam",teu:7151,lat:20.865,lon:106.684,lab:"r"},
+    {rank:30,name:"Cai Mep",country:"Vietnam",teu:7083,lat:10.386,lon:107.085,lab:"r"},
+    {rank:32,name:"Rizhao",country:"China",teu:6710,lat:35.417,lon:119.527,lab:null},
+    {rank:33,name:"Lianyungang",country:"China",teu:6691,lat:34.597,lon:119.221,lab:null},
+    {rank:34,name:"Yingkou",country:"China",teu:5560,lat:40.279,lon:122.095,lab:null},
+    {rank:36,name:"Manila",country:"Philippines",teu:5503,lat:14.597,lon:120.954,lab:"r"},
+    {rank:40,name:"Dalian",country:"China",teu:5400,lat:38.933,lon:121.65,lab:null},
+    {rank:42,name:"Yantai",country:"China",teu:5090,lat:37.533,lon:121.383,lab:null},
+    {rank:45,name:"Tokyo",country:"Japan",teu:4701,lat:35.617,lon:139.796,lab:null},
+    {rank:47,name:"Tanjung Perak",country:"Indonesia",teu:4300,lat:-7.198,lon:112.723,lab:"r"},
+    {rank:49,name:"Dongguan",country:"China",teu:4018,lat:23.021,lon:113.752,lab:null}
+  ];
+  var WORLD_TEU_K = 913279; // World Bank IS.SHP.GOOD.TU, 2024
+
+  // ---- headline stats, computed from the data ----
+  var totalK = PORTS.reduce(function(a,p){ return a+p.teu; },0);
+  document.getElementById('s1').textContent = PORTS.length + ' of 50';
+  document.getElementById('s2').textContent = (totalK/1000).toFixed(0) + 'M';
+  document.getElementById('s3').textContent = Math.round(totalK/WORLD_TEU_K*100) + '%';
+  document.getElementById('s4').textContent = '41.1M TEU';
+
+  // ---- ranking list ----
+  var maxK = PORTS[0].teu;
+  var rowsEl = document.getElementById('rows');
+  PORTS.forEach(function(p){
+    var d = document.createElement('div'); d.className = 'row'; d.setAttribute('data-rank', p.rank);
+    d.innerHTML = '<span class="rk">'+p.rank+'</span><span class="nm">'+p.name+'<small>'+p.country+
+      '</small></span><span class="v">'+(p.teu/1000).toFixed(1)+'</span><div class="bar"><i style="width:'+
+      (p.teu/maxK*100)+'%"></i></div>';
+    rowsEl.appendChild(d);
+  });
+
+  // ---- map: web-mercator, 1000 px per radian ----
+  var S = 1000, RE = 6378137, D2R = Math.PI/180;
+  var LON0 = 73, LON1 = 142, LAT0 = -12.5, LAT1 = 54;
+  function mer(lat){ return Math.log(Math.tan(Math.PI/4 + lat*D2R/2)); }
+  var W = (LON1-LON0)*D2R*S, H = (mer(LAT1)-mer(LAT0))*S;
+  function P(lon,lat){ return [(lon-LON0)*D2R*S, (mer(LAT1)-mer(lat))*S]; }
+
+  var svg = document.getElementById('map');
+  svg.setAttribute('viewBox','0 0 '+W.toFixed(1)+' '+H.toFixed(1));
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs){ var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function txt(x,y,s,attrs){ var t = el('text', Object.assign({x:x,y:y}, attrs||{})); t.textContent = s; return t; }
+
+  svg.appendChild(el('rect',{x:0,y:0,width:W,height:H,fill:'var(--ocean)'}));
+
+  var grat = el('g',{stroke:'var(--ocean-soft)','stroke-width':1,opacity:0.55});
+  var lon, lat, a, b;
+  for (lon=80; lon<=140; lon+=10){ a=P(lon,LAT0); b=P(lon,LAT1); grat.appendChild(el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1]})); }
+  for (lat=0; lat<=50; lat+=10){ a=P(LON0,lat); b=P(LON1,lat); grat.appendChild(el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1]})); }
+  svg.appendChild(grat);
+  for (lat=0; lat<=50; lat+=10){ a=P(LON0,lat);
+    svg.appendChild(txt(a[0]+8,a[1]-5,lat+'°N',{fill:'#7E9BB3',style:'font:500 10.5px var(--font-body)'})); }
+  for (lon=80; lon<=140; lon+=10){ a=P(lon,LAT1);
+    svg.appendChild(txt(a[0]+5,a[1]+14,lon+'°E',{fill:'#7E9BB3',style:'font:500 10.5px var(--font-body)'})); }
+
+  var neighborsL = el('g',{fill:'var(--neighbor)',stroke:'#c7c1b2','stroke-width':0.75});
+  var reliefFillL = el('g',{fill:'#c9bb92'});
+  var bordersL = el('g',{fill:'none',stroke:'rgba(20,44,66,0.38)','stroke-width':0.9,'stroke-linejoin':'round'});
+  svg.appendChild(neighborsL); svg.appendChild(reliefFillL);
+
+  function ringPath(ring){ return 'M ' + ring.map(function(pt){ var p=P(pt[0],pt[1]); return p[0].toFixed(1)+' '+p[1].toFixed(1); }).join(' L ') + ' Z'; }
+  function featurePath(g){
+    var polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates, d = '';
+    polys.forEach(function(poly){ poly.forEach(function(r){ d += ringPath(r) + ' '; }); });
+    return d;
+  }
+
+  // relief raster (EPSG:3857 extent in metres, from the export script)
+  var RM = {xmin:8189884, xmax:15699339, ymin:-1225149, ymax:7084762};
+  var rx = (RM.xmin/RE - LON0*D2R)*S, ry = (mer(LAT1) - RM.ymax/RE)*S;
+  svg.appendChild(el('image',{href:'relief.png', x:rx, y:ry, width:(RM.xmax-RM.xmin)/RE*S,
+    height:(RM.ymax-RM.ymin)/RE*S, preserveAspectRatio:'none'}));
+
+  fetch('countries.geojson').then(function(r){ return r.json(); }).then(function(gj){
+    gj.features.forEach(function(f){
+      var path = el('path',{d:featurePath(f.geometry),'fill-rule':'evenodd'});
+      if (f.properties.grp === 'neighbor') neighborsL.appendChild(path);
+      else { reliefFillL.appendChild(path); bordersL.appendChild(path.cloneNode()); }
+    });
+  }).catch(function(){});
+  svg.appendChild(bordersL);
+
+  // country names
+  [['CHINA',103,34.5,15],['MONGOLIA',103,46.8,11],['RUSSIA',117,52.6,11],['INDIA',79,22.5,11],
+   ['MYANMAR',96.3,21.6,10],['THAILAND',100.6,17.4,10],['VIETNAM',106.3,15.8,9],
+   ['INDONESIA',113.6,-1.2,11],['PHILIPPINES',123.2,12.4,10],['JAPAN',137.6,38.4,10],['TAIWAN',121,23.9,8]]
+   .forEach(function(c){ var p=P(c[1],c[2]);
+     svg.appendChild(txt(p[0],p[1],c[0],{'text-anchor':'middle',fill:'rgba(22,35,46,.5)',
+       style:'font:600 '+c[3]+'px var(--font-body);letter-spacing:.24em'})); });
+
+  // ---- port bubbles: area-proportional, collision-relaxed with leader lines ----
+  var RMAX = 27;
+  function radius(k){ return RMAX*Math.sqrt(k/maxK); }
+  var nodes = PORTS.map(function(p,i){
+    var q = P(p.lon,p.lat);
+    return {p:p, x0:q[0], y0:q[1], x:q[0]+((i%3)-1)*0.4, y:q[1]+((i%5)-2)*0.4, r:radius(p.teu)};
+  });
+  for (var it=0; it<400; it++){
+    for (var i=0;i<nodes.length;i++) for (var j=i+1;j<nodes.length;j++){
+      var A=nodes[i], B=nodes[j], dx=B.x-A.x, dy=B.y-A.y, d=Math.sqrt(dx*dx+dy*dy)||0.01, m=A.r+B.r+1.5;
+      if (d<m){ var push=(m-d)/2, ux=dx/d, uy=dy/d;
+        A.x-=ux*push; A.y-=uy*push; B.x+=ux*push; B.y+=uy*push; }
+    }
+    nodes.forEach(function(n){ n.x += (n.x0-n.x)*0.015; n.y += (n.y0-n.y)*0.015; });
+  }
+
+  var tip = document.getElementById('tip'), mapbox = document.getElementById('mapbox');
+  var leaderL = el('g',{}), bubL = el('g',{}), labL = el('g',{});
+  svg.appendChild(leaderL); svg.appendChild(bubL); svg.appendChild(labL);
+
+  nodes.slice().sort(function(a,b){ return b.r-a.r; }).forEach(function(n){
+    var moved = Math.hypot(n.x-n.x0, n.y-n.y0);
+    if (moved > 2){
+      leaderL.appendChild(el('line',{x1:n.x0,y1:n.y0,x2:n.x,y2:n.y,stroke:'#fff','stroke-width':1,opacity:0.75}));
+      leaderL.appendChild(el('circle',{cx:n.x0,cy:n.y0,r:2.2,fill:'var(--port)',stroke:'#fff','stroke-width':1}));
+    }
+    var g = el('g',{'class':'bub','data-rank':n.p.rank});
+    g.appendChild(el('circle',{cx:n.x,cy:n.y,r:n.r,fill:'var(--port)',stroke:'#fff','stroke-width':1.5,'fill-opacity':0.9}));
+    if (n.r >= 9.5) g.appendChild(txt(n.x,n.y+3.5,n.p.rank,{'text-anchor':'middle',fill:'#fff',style:'font:700 10px var(--font-num)'}));
+    g.addEventListener('mousemove', function(ev){
+      var rc = mapbox.getBoundingClientRect();
+      tip.hidden = false;
+      tip.style.left = (ev.clientX-rc.left)+'px'; tip.style.top = (ev.clientY-rc.top)+'px';
+      tip.innerHTML = '<b>#'+n.p.rank+' '+n.p.name+'</b><br>'+n.p.country+' · '+(n.p.teu/1000).toFixed(1)+'M TEU';
+      focus(n.p.rank,true);
+    });
+    g.addEventListener('mouseleave', function(){ tip.hidden = true; focus(n.p.rank,false); });
+    bubL.appendChild(g);
+    n.g = g;
+  });
+
+  // labels: one line each, stacked apart where bubbles crowd the coast
+  var labelled = nodes.filter(function(n){ return n.p.lab; }).map(function(n){
+    return {n:n, side:n.p.lab, y:n.y, x:n.p.lab==='r' ? n.x+n.r+5 : n.x-n.r-5};
+  }).sort(function(a,b){ return a.y-b.y; });
+  labelled.forEach(function(L){ L.w = L.n.p.name.length*6.9 + 42; L.x0 = L.side==='r' ? L.x : L.x-L.w; });
+  labelled.forEach(function(L,i){
+    for (var j=0;j<i;j++){ var M=labelled[j];
+      var overlapX = L.x0 < M.x0+M.w && M.x0 < L.x0+L.w;
+      if (overlapX && Math.abs(L.y-M.y)<14) L.y = M.y+14; }
+  });
+  labelled.forEach(function(L){
+    var t = el('text',{x:L.x,y:L.y+4,'text-anchor':L.side==='r'?'start':'end',
+      style:'font:700 11.5px var(--font-head);paint-order:stroke;stroke:rgba(14,26,38,.9);stroke-width:3px;stroke-linejoin:round;fill:#fff'});
+    t.textContent = L.n.p.name;
+    var s = el('tspan',{dx:5,style:'font:500 10.5px var(--font-body);fill:#D3DEE5'});
+    s.textContent = (L.n.p.teu/1000).toFixed(1)+'M';
+    t.appendChild(s); labL.appendChild(t);
+  });
+
+  function focus(rank,on){
+    svg.classList.toggle('focus',on);
+    nodes.forEach(function(n){ n.g.classList.toggle('on', on && n.p.rank===rank); });
+    var rowEl = rowsEl.querySelector('[data-rank="'+rank+'"]');
+    rowsEl.querySelectorAll('.row.on').forEach(function(r){ r.classList.remove('on'); });
+    if (on && rowEl) rowEl.classList.add('on');
+  }
+  rowsEl.querySelectorAll('.row').forEach(function(r){
+    var rk = +r.getAttribute('data-rank');
+    r.addEventListener('mouseenter', function(){ focus(rk,true); });
+    r.addEventListener('mouseleave', function(){ focus(rk,false); });
+  });
+
+  // ---- size key, scale bar, north arrow (bottom-left, open ocean) ----
+  var kx = 92, kb = H-70;
+  svg.appendChild(txt(kx-72,kb-2*radius(50000)-18,'TEU handled, 2024',{fill:'#CBD6DD',style:'font:600 11px var(--font-body);letter-spacing:.04em'}));
+  [10000,25000,50000].forEach(function(k){
+    var r = radius(k);
+    svg.appendChild(el('circle',{cx:kx,cy:kb-r,r:r,fill:'none',stroke:'#EAF2F5','stroke-width':1.2}));
+    svg.appendChild(el('line',{x1:kx,y1:kb-2*r,x2:kx+62,y2:kb-2*r,stroke:'#EAF2F5','stroke-width':0.8,opacity:0.7}));
+    svg.appendChild(txt(kx+66,kb-2*r+4,(k/1000)+'M',{fill:'#CBD6DD',style:'font:500 10.5px var(--font-body)'}));
+  });
+  var pxKm = S/6378.137, barPx = 1000*pxKm, sx = 24, sy = H-26;
+  var sb = el('g',{stroke:'#EAF2F5','stroke-width':1.4});
+  sb.appendChild(el('line',{x1:sx,y1:sy,x2:sx+barPx,y2:sy}));
+  [0,0.5,1].forEach(function(f){ sb.appendChild(el('line',{x1:sx+barPx*f,y1:sy-5,x2:sx+barPx*f,y2:sy+5})); });
+  svg.appendChild(sb);
+  svg.appendChild(txt(sx,sy-10,'0',{fill:'#CBD6DD',style:'font:500 10px var(--font-body)'}));
+  svg.appendChild(txt(sx+barPx+8,sy+4,'1,000 km at the equator',{fill:'#CBD6DD',style:'font:500 10px var(--font-body)'}));
+  var na = el('g',{transform:'translate('+(W-34)+','+(H-44)+')'});
+  na.appendChild(el('path',{d:'M 0 -16 L 6 8 L 0 3 L -6 8 Z',fill:'#EAF2F5'}));
+  na.appendChild(txt(0,22,'N',{'text-anchor':'middle',fill:'#EAF2F5',style:'font:700 11px var(--font-body)'}));
+  svg.appendChild(na);
+})();
+</script>
