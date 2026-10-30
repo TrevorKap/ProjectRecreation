@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Geography of Memory</title>
+<meta name="description" content="Six months in a new city, scored on nostalgia, anxiety, focus and awe, then interpolated into stained-canvas fields. No basemap. Hover to navigate.">
+<style>
+  :root{--ground:#130910;--ink:#EFE6E1;--dim:#A89A98;--line:rgba(239,230,225,.22);
+    --nos:#ED8421;--anx:#C71429;--foc:#1A8C99;--awe:#6B54EB;
+    --serif:Georgia,"Times New Roman",serif;--mono:ui-monospace,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--ground);color:var(--ink);font-family:var(--serif)}
+  #stage{position:fixed;left:50%;top:50%;width:min(100vw,160vh);aspect-ratio:16/10;transform:translate(-50%,-50%);cursor:crosshair}
+  #stage img{display:block;width:100%;height:100%}
+  #card{position:fixed;left:16px;bottom:16px;width:318px;padding:16px 18px 14px;background:rgba(19,9,16,.82);border:1px solid var(--line)}
+  h1{margin:0 0 6px;font-weight:400;font-size:22px;line-height:1.15;letter-spacing:.01em}
+  .sub{margin:0 0 14px;font-size:13px;line-height:1.45;color:var(--dim)}
+  .row{display:grid;grid-template-columns:10px 76px 1fr 28px;gap:8px;align-items:center;margin:5px 0;font:11px var(--mono);text-transform:uppercase;letter-spacing:.06em}
+  .sw{width:10px;height:10px}
+  .bar{height:2px;background:var(--line);position:relative}
+  .bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:currentColor}
+  .row b{font-weight:400;text-align:right;color:var(--dim)}
+  #when{margin:12px 0 0;font:11px var(--mono);color:var(--dim);letter-spacing:.06em;min-height:14px}
+  .q{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line);font-style:italic;font-size:13px;line-height:1.45}
+  .note{margin:10px 0 0;font:10px/1.4 var(--mono);color:var(--dim)}
+  #tip{position:fixed;pointer-events:none;max-width:260px;padding:8px 10px;background:var(--ground);border:1px solid var(--line);font-size:12.5px;line-height:1.4;display:none}
+  #tip small{display:block;margin-bottom:3px;font:10px var(--mono);letter-spacing:.06em;color:var(--dim);text-transform:uppercase}
+  @media(max-width:640px){#card{left:0;right:0;bottom:0;width:auto;border-width:1px 0 0}}
+</style>
+</head>
+<body>
+<div id="stage" role="img" aria-label="Abstract colour fields: amber nostalgia concentrated in the nights, crimson anxiety in early weeks and a mid-period crisis, teal focus growing through late mornings, ultramarine awe on weekend outings. Horizontal axis is six months, vertical is dawn to midnight.">
+  <img src="map.jpg" alt="" width="1800" height="1125">
+</div>
+<aside id="card">
+  <h1>The Geography of Memory</h1>
+  <p class="sub">Six months after moving cities. Each journal moment is scored on four feelings, then interpolated until the moments blur into terrain. Left to right is March to August. Top to bottom is dawn to midnight.</p>
+  <div id="legend"></div>
+  <p id="when">Move across the canvas.</p>
+  <p class="q">When does a pile of moments become a landscape? If you feel lost in it, are you navigating?</p>
+  <p class="note">Illustrative timeline. Replace make_moments() in build.py with your own journal scores.</p>
+</aside>
+<div id="tip"></div>
+<script>
+const D=/*DATA*/null;
+const COL=["--nos","--anx","--foc","--awe"],NAME=["Nostalgia","Anxiety","Focus","Awe"];
+const css=getComputedStyle(document.documentElement);
+const legend=document.getElementById("legend");
+legend.innerHTML=NAME.map((n,i)=>`<div class="row" style="color:var(${COL[i]})"><span class="sw" style="background:currentColor"></span><span style="color:var(--ink)">${n}</span><span class="bar"><i></i></span><b>0</b></div>`).join("");
+const bars=[...legend.querySelectorAll(".row")];
+const MON=[["Mar",31],["Apr",30],["May",31],["Jun",30],["Jul",31],["Aug",31]];
+function date(d){d=Math.round(d);for(const[m,n]of MON){if(d<n)return m+" "+(d+1);d-=n}return"Aug 31"}
+function clock(h){const hh=Math.floor(h),mm=Math.round((h-hh)*60)%60,ap=hh%24>=12?"pm":"am";return((hh%12)||12)+":"+String(mm).padStart(2,"0")+ap}
+const stage=document.getElementById("stage"),tip=document.getElementById("tip"),when=document.getElementById("when");
+const gh=D.grid[0].length,gw=D.grid[0][0].length;
+function read(e){
+  const r=stage.getBoundingClientRect(),u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height;
+  if(u<0||u>1||v<0||v>1){tip.style.display="none";return}
+  const d=u*(D.days-1),h=D.h0+v*(D.h1-D.h0);
+  const gx=Math.min(gw-1,Math.floor(u*gw)),gy=Math.min(gh-1,Math.floor(v*gh));
+  bars.forEach((b,i)=>{const x=D.grid[i][gy][gx];b.querySelector("i").style.width=Math.min(100,x)+"%";b.querySelector("b").textContent=x});
+  when.textContent=date(d)+" · "+clock(h);
+  let best=null,bd=1;
+  for(const m of D.marks){const dist=Math.hypot((m.d-d)/D.days*1.6,(m.h-h)/(D.h1-D.h0));if(dist<bd){bd=dist;best=m}}
+  if(best&&bd<.07){tip.innerHTML=`<small>${date(best.d)} · ${clock(best.h)}</small>${best.t}`;
+    tip.style.display="block";tip.style.left=Math.min(e.clientX+14,innerWidth-280)+"px";tip.style.top=Math.max(8,e.clientY-10)+"px"}
+  else tip.style.display="none";
+}
+stage.addEventListener("pointermove",read);
+stage.addEventListener("pointerleave",()=>{tip.style.display="none"});
+</script>
+</body>
+</html>
