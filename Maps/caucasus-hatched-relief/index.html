@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Caucasus relief engraved per pixel by a WebGL2 fragment shader: hatching and halftone, drawn from a 450 m elevation grid."><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M1 14L8 2l7 12z%27 fill=%27%23b04529%27/%3E%3C/svg%3E"><title>The Caucasus, Hatched</title>
+<style>
+:root{--paper:#e9e8e3;--card:#f5f4f0;--ink:#161d25;--mid:#2a4656;--low:#5f7d8c;--rust:#b04529;--mute:#6b7680}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);overflow:hidden;font-family:Georgia,"Times New Roman",serif;color:var(--ink)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+canvas.drag{cursor:grabbing}
+#marks{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.pk{position:absolute;left:0;top:0;pointer-events:auto;width:26px;height:26px;margin:-13px 0 0 -13px;cursor:crosshair}
+.pk svg{position:absolute;inset:0;overflow:visible}
+.pk .tri{fill:var(--rust);stroke:var(--paper);stroke-width:1.6;paint-order:stroke;transition:fill .12s}
+.pk .ring{fill:none;stroke:var(--ink);stroke-width:1.5;opacity:0;transition:opacity .12s}
+.pk:hover .ring,.pk.on .ring{opacity:1}
+.pk:hover .tri{fill:var(--ink)}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font:600 11.5px/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.04em;color:var(--ink);
+ text-shadow:-1.5px 0 var(--paper),1.5px 0 var(--paper),0 -1.5px var(--paper),0 1.5px var(--paper),-1px -1px var(--paper),1px 1px var(--paper),-1px 1px var(--paper),1px -1px var(--paper)}
+.lab b{font-weight:400;color:var(--rust);margin-left:5px}
+.reg{position:absolute;left:0;top:0;white-space:nowrap;font:italic 400 15px Georgia,serif;letter-spacing:.42em;color:var(--mid);text-transform:uppercase;transform-origin:0 0}
+.reg.sea{color:#4d6c7c;letter-spacing:.5em}
+.city{position:absolute;left:0;top:0;pointer-events:none}
+.city i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border:1.4px solid var(--ink);background:var(--paper);border-radius:50%}
+.city span{position:absolute;left:8px;top:-7px;white-space:nowrap;font:italic 12px Georgia,serif;color:var(--ink);
+ text-shadow:-1.5px 0 var(--paper),1.5px 0 var(--paper),0 -1.5px var(--paper),0 1.5px var(--paper)}
+#card{position:fixed;left:16px;bottom:16px;width:310px;max-width:calc(100vw - 32px);background:var(--card);border:1px solid var(--ink);padding:14px 16px 12px;
+ box-shadow:5px 5px 0 rgba(22,29,37,.85);max-height:calc(100vh - 32px);overflow:auto}
+.kick{font:700 9.5px/1.3 Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--rust)}
+h1{font:400 30px/1.02 Georgia,serif;margin:6px 0 8px;letter-spacing:-.01em}
+.dek{font:13px/1.42 Georgia,serif;margin:0 0 10px;color:#2d3640}
+.rule{border:0;border-top:1px solid var(--ink);margin:10px 0 8px}
+.tog{font:700 10px Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin-bottom:8px}
+.tog button{all:unset;cursor:pointer;color:var(--mute);padding:2px 0;margin-right:14px;border-bottom:2px solid transparent}
+.tog button.a{color:var(--ink);border-color:var(--rust)}
+.sw{display:flex;gap:6px}
+.sw div{flex:1;font:9.5px/1.2 Arial,sans-serif;color:var(--mute);text-align:center}
+.sw svg{display:block;width:100%;height:26px;border:1px solid var(--ink);margin-bottom:3px;background:var(--paper)}
+.ht .hk{display:none}body:not(.ht) .hl{display:none}
+.ramp{height:9px;margin-top:10px;background:linear-gradient(90deg,#5f7d8c,#2a4656 50%,#11171e);border:1px solid var(--ink)}
+.tk{display:flex;justify-content:space-between;font:9.5px Arial,sans-serif;color:var(--mute);margin-top:2px}
+.key{display:flex;align-items:center;gap:8px;font:10.5px Arial,sans-serif;color:#2d3640;margin-top:6px}
+.key svg{width:38px;height:10px;flex:none}
+.foot{font:9.5px/1.4 Arial,sans-serif;color:var(--mute);margin-top:9px;display:flex;justify-content:space-between;gap:8px}
+#tip{position:fixed;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .1s;background:var(--card);border:1px solid var(--ink);padding:10px 12px 9px;width:236px;box-shadow:4px 4px 0 rgba(22,29,37,.85)}
+#tip.v{opacity:1}
+#tip h2{font:400 20px/1.1 Georgia,serif;margin:0}
+#tip .m{font:700 26px/1.05 Arial,sans-serif;color:var(--rust);margin:3px 0 7px;letter-spacing:-.01em}
+#tip .m small{font-size:12px;font-weight:600;color:var(--ink);letter-spacing:.05em}
+#tip dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font:11px/1.3 Arial,sans-serif;border-top:1px solid var(--ink);padding-top:6px}
+#tip dt{color:var(--mute);text-transform:uppercase;font-size:9px;letter-spacing:.1em;padding-top:2px}
+#tip dd{margin:0;text-align:right}
+#tip p{margin:7px 0 0;font:italic 12px/1.35 Georgia,serif;color:#2d3640}
+#err{position:fixed;inset:0;display:none;place-items:center;font:16px Georgia,serif;padding:30px;text-align:center}
+.big .lab{font-size:19px}.big .city span{font-size:19px}.big .reg{font-size:24px}.big .pk{transform:scale(1.3)}
+@media (max-width:560px){h1{font-size:24px}.dek{display:none}#card{padding:11px 12px 9px}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="marks"></div>
+<div id="tip"></div>
+<div id="err">This map draws its relief with a WebGL2 shader, which this browser does not offer.</div>
+
+<aside id="card">
+  <div class="kick">Relief engraved by a shader</div>
+  <h1>The Caucasus, hatched</h1>
+  <p class="dek">No raster hillshade and no vector lines: an elevation grid goes into a WebGL2 fragment shader, which engraves every hatch and halftone dot per pixel, with light from the northwest. Zoom and the strokes re-space themselves.</p>
+  <div class="tog" id="tog"><button class="a" data-m="0">Hatched</button><button data-m="1">Halftone</button></div>
+  <div class="sw hk">
+    <div><svg><rect/></svg>Lit or flat</div>
+    <div><svg><defs><pattern id="a" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="2.5" x2="5" y2="2.5" stroke="#2a4656" stroke-width="1.1"/></pattern></defs><rect width="100%" height="100%" fill="url(#a)"/></svg>Shaded</div>
+    <div><svg><defs><pattern id="b" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-50)"><line x1="0" y1="2.5" x2="5" y2="2.5" stroke="#2a4656" stroke-width="1.2"/></pattern></defs><rect width="100%" height="100%" fill="url(#a)"/><rect width="100%" height="100%" fill="url(#b)"/></svg>Steeper</div>
+    <div><svg><defs><pattern id="c" width="4" height="4" patternUnits="userSpaceOnUse"><line x1="0" y1="2" x2="4" y2="2" stroke="#11171e" stroke-width="1.3"/></pattern></defs><rect width="100%" height="100%" fill="url(#a)"/><rect width="100%" height="100%" fill="url(#b)"/><rect width="100%" height="100%" fill="url(#c)"/></svg>Steep, in shadow</div>
+  </div>
+  <div class="sw hl">
+    <div><svg><rect/></svg>Lit or flat</div>
+    <div><svg viewBox="0 0 60 26" preserveAspectRatio="none"><g fill="#2a4656"><circle cx="8" cy="8" r="1.2"/><circle cx="22" cy="8" r="1.2"/><circle cx="36" cy="8" r="1.2"/><circle cx="50" cy="8" r="1.2"/><circle cx="15" cy="19" r="1.2"/><circle cx="29" cy="19" r="1.2"/><circle cx="43" cy="19" r="1.2"/></g></svg>Shaded</div>
+    <div><svg viewBox="0 0 60 26" preserveAspectRatio="none"><g fill="#2a4656"><circle cx="8" cy="8" r="2.6"/><circle cx="22" cy="8" r="2.6"/><circle cx="36" cy="8" r="2.6"/><circle cx="50" cy="8" r="2.6"/><circle cx="15" cy="19" r="2.6"/><circle cx="29" cy="19" r="2.6"/><circle cx="43" cy="19" r="2.6"/></g></svg>Steeper</div>
+    <div><svg viewBox="0 0 60 26" preserveAspectRatio="none"><g fill="#11171e"><circle cx="8" cy="8" r="4.4"/><circle cx="22" cy="8" r="4.4"/><circle cx="36" cy="8" r="4.4"/><circle cx="50" cy="8" r="4.4"/><circle cx="15" cy="19" r="4.4"/><circle cx="29" cy="19" r="4.4"/><circle cx="43" cy="19" r="4.4"/></g></svg>Steep, in shadow</div>
+  </div>
+  <div class="ramp"></div>
+  <div class="tk"><span>0 m</span><span>Ink shifts with elevation</span><span>5,600 m</span></div>
+  <div class="key"><svg><line x1="0" y1="5" x2="38" y2="5" stroke="#b04529" stroke-width="1.4"/></svg>Contour every 1,000 m (250 m when zoomed in)</div>
+  <div class="key"><svg><line x1="0" y1="2" x2="38" y2="2" stroke="#7f9aa8" stroke-width=".7"/><line x1="0" y1="5.5" x2="38" y2="5.5" stroke="#6a8898" stroke-width="1"/><line x1="0" y1="9" x2="38" y2="9" stroke="#4d6c7c" stroke-width="1.5"/></svg>Sea; waterlines thicken with depth</div>
+  <div class="key"><svg><path d="M5 9 L19 1 L33 9Z" fill="#b04529"/></svg>Named summit, sized by height. Hover for detail</div>
+  <div class="foot"><span>Terrain: Mapzen Terrarium DEM (AWS), ~450 m</span></div>
+</aside>
+
+<script>
+const VS=`#version 300 es
+in vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
+const FS=`#version 300 es
+precision highp float;
+uniform sampler2D u_tex;
+uniform vec2 u_res,u_size,u_c;
+uniform float u_z,u_dpr,u_oy,u_n;
+uniform int u_mode;
+out vec4 o;
+vec2 fetch(ivec2 i){return texelFetch(u_tex,clamp(i,ivec2(0),ivec2(u_size)-1),0).rg;}
+vec2 samp(vec2 p){vec2 q=p-.5;ivec2 i=ivec2(floor(q));vec2 f=fract(q);
+ return mix(mix(fetch(i),fetch(i+ivec2(1,0)),f.x),mix(fetch(i+ivec2(0,1)),fetch(i+ivec2(1,1)),f.x),f.y);}
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+// one family of hand-wobbled parallel strokes; weight grows with darkness d past threshold th
+float hatch(vec2 p,float ang,float tsp,float d,float th,float seed){
+ vec2 dir=vec2(cos(ang),sin(ang));
+ float t=dot(p,dir)/tsp;
+ float along=dot(p,vec2(-dir.y,dir.x))/tsp;
+ t+=(vn(p/(tsp*7.)+seed)-.5)*.9;
+ float id=floor(t);
+ float w=.46*smoothstep(th,th+.3,d)*(.7+.6*hash(vec2(id,seed)))*(.6+.8*vn(vec2(along*.35,id*3.1+seed)));
+ float aa=fwidth(t)*.75+1e-4;
+ float hw=w*.5;
+ return (1.-smoothstep(hw-aa,hw+aa,abs(fract(t)-.5)))*clamp(hw/aa,0.,1.);
+}
+void main(){
+ vec2 frag=vec2(gl_FragCoord.x,u_res.y*u_dpr-gl_FragCoord.y)/u_dpr;
+ vec2 p=u_c+(frag-u_res*.5)/u_z;
+ vec3 paper=vec3(.914,.91,.89);
+ vec3 col=paper;
+ vec2 edge=min(p,u_size-p);
+ if(min(edge.x,edge.y)<0.){o=vec4(paper*.965,1);return;}
+ float Y=u_oy+p.y;
+ float lat=atan(sinh(3.14159265*(1.-2.*Y/u_n)));
+ float mpp=611.496*cos(lat);
+ float s=clamp(1.2/u_z,1.,3.);
+ vec2 c0=samp(p);
+ float h=c0.x;
+ // spacing level: strokes stay 4.2-8.4 css px apart, re-spaced by powers of two as you zoom
+ float tsp=4.2/exp2(floor(log2(u_z)));
+ vec3 ink;
+ float cover=0.;
+ if(c0.y>.5){
+  float depth=clamp(-h/1600.,0.,1.);
+  float t=p.y/(tsp*.55)+sin(p.x/(tsp*3.))*.3+(vn(p/(tsp*9.))-.5)*1.2;
+  float hw=(.07+.14*depth)*(.7+.6*vn(vec2(p.x/(tsp*4.),floor(t))));
+  float aa=fwidth(t)*.75+1e-4;
+  cover=(1.-smoothstep(hw-aa,hw+aa,abs(fract(t)-.5)))*clamp(hw/aa,0.,1.);
+  ink=mix(vec3(.5,.6,.66),vec3(.3,.42,.49),depth);
+ }else{
+  float hx=samp(p+vec2(s,0)).x-samp(p-vec2(s,0)).x;
+  float hy=samp(p+vec2(0,s)).x-samp(p-vec2(0,s)).x;
+  vec2 g=vec2(hx,hy)/(2.*s*mpp);
+  float ex=2.;
+  vec3 n=normalize(vec3(-g.x*ex,g.y*ex,1.));
+  float hs=dot(n,normalize(vec3(-.5,.5,.72)));
+  float d=clamp((.69-hs)*1.8,0.,1.);
+  d=max(d,smoothstep(.12,.9,length(g)*ex)*.5);
+  d=clamp(d*mix(1.,1.15,smoothstep(2000.,4500.,h))*mix(1.9,1.,smoothstep(.4,2.,u_z)),0.,1.);
+  if(u_mode==0){
+   float a=hatch(p,-.7,tsp,d,.05,1.);
+   float b=hatch(p,.75,tsp,d,.36,5.);
+   float c=hatch(p,1.5708,tsp*.9,d,.64,9.);
+   cover=1.-(1.-a)*(1.-b)*(1.-c);
+  }else{
+   vec2 q=mat2(.7071,-.7071,.7071,.7071)*p/(tsp*1.2);
+   float r=length(fract(q)-.5);
+   float rad=.64*sqrt(d);
+   float aa=length(fwidth(q))*.7+1e-4;
+   cover=(1.-smoothstep(rad-aa,rad+aa,r))*clamp(rad/aa,0.,1.);
+  }
+  float t=clamp(h/5000.,0.,1.);
+  ink=mix(mix(vec3(.37,.49,.55),vec3(.165,.275,.34),smoothstep(0.,.5,t)),vec3(.07,.09,.12),smoothstep(.4,1.,t));
+  // rust contours
+  float f=h/mix(2000.,1000.,smoothstep(.55,.9,u_z));
+  float dist=abs(f-floor(f+.5))/(fwidth(f)+1e-5);
+  float ci=(1.-smoothstep(.35,1.1,dist))*step(.5,f)*smoothstep(.05,.2,length(g));
+  float f2=h/250.;
+  float d2=abs(f2-floor(f2+.5))/(fwidth(f2)+1e-5);
+  float cm=(1.-smoothstep(.35,1.0,d2))*step(1.5,f2)*smoothstep(1.8,3.5,u_z)*.45;
+  col=mix(col,vec3(.69,.27,.16),max(ci*.85,cm));
+ }
+ col=mix(col,ink,cover*.96);
+ if(c0.y>.5||samp(p+vec2(1.5,0)).y>.5||samp(p-vec2(1.5,0)).y>.5){
+  float wf=c0.y;
+  float sh=1.-smoothstep(0.,1.2,abs(wf-.5)/(fwidth(wf)+1e-4));
+  col=mix(col,vec3(.16,.25,.31),sh*.85);
+ }
+ if(min(edge.x,edge.y)*u_z<1.2)col=vec3(.09,.115,.145);
+ col*=1.+(hash(gl_FragCoord.xy)-.5)*.03;
+ o=vec4(col,1);
+}`;
+const $=id=>document.getElementById(id);
+const cv=$('gl'),gl=cv.getContext('webgl2',{antialias:false});
+if(!gl){$('err').style.display='grid';$('card').style.display='none';throw 0}
+const mk=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(x);return x};
+const pr=gl.createProgram();gl.attachShader(pr,mk(gl.VERTEX_SHADER,VS));gl.attachShader(pr,mk(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+const U=n=>gl.getUniformLocation(pr,n);
+const u={res:U('u_res'),size:U('u_size'),c:U('u_c'),z:U('u_z'),dpr:U('u_dpr'),oy:U('u_oy'),n:U('u_n'),mode:U('u_mode')};
+
+let M,F,W,H,Z0,cx,cy,z,mode=0,dirty=1,dpr=1,vw,vh;
+const marks=$('marks'),tip=$('tip');
+const px=(lon,lat)=>[(lon+180)/360*M.n-M.ox,(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*M.n-M.oy];
+const ll=(x,y)=>[(x+M.ox)/M.n*360-180,Math.atan(Math.sinh(Math.PI*(1-2*(y+M.oy)/M.n)))*180/Math.PI];
+const REG=[['Black Sea',38.9,43.4,0,1],['Caspian Sea',50.35,41.0,0,1],['Greater Caucasus',45.4,43.95,24,0],['Lesser Caucasus',44.2,40.55,0,0],['Colchis',41.4,42.3,0,0],['Kura lowland',47.3,40.1,0,0]];
+const CITY=[['Sochi',39.72,43.6],['Vladikavkaz',44.68,43.02],['Makhachkala',47.5,42.98],['Tbilisi',44.79,41.715],['Yerevan',44.51,40.18],['Baku',49.87,40.41]];
+const items=[];
+
+function resize(){dpr=Math.min(devicePixelRatio||1,2);vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;dirty=1}
+function clampView(){z=Math.min(Math.max(z,Z0*.85),10);dirty=1}
+
+async function init(){
+  M=await (await fetch('data/meta.json')).json();W=M.w;H=M.h;
+  const im=new Image();im.src='data/dem.png';await im.decode();
+  const c=document.createElement('canvas');c.width=W;c.height=H;const k=c.getContext('2d');k.drawImage(im,0,0);
+  const d=k.getImageData(0,0,W,H).data;F=new Float32Array(W*H*2);
+  for(let i=0;i<W*H;i++){F[2*i]=(d[4*i]*256+d[4*i+1])/10-500;F[2*i+1]=d[4*i+2]>127?1:0}
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RG32F,W,H,0,gl.RG,gl.FLOAT,F);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  resize();Z0=Math.min(vw/W,vh/H);z=Z0*1.0;cx=W/2;cy=H/2;
+  if(vw>700){cx=W/2-60/z;}
+  const q=new URLSearchParams(location.search);
+  if(q.has('v')){[cx,cy,z]=q.get('v').split(',').map(Number)}
+  if(q.get('m')==='1')$('tog').children[1].click();
+  if(q.has('big'))document.body.classList.add('big');
+  if(q.has('bare'))$('card').style.display='none';
+  build();frame();
+}
+
+function build(){
+  const mkLab=(cls,html)=>{const e=document.createElement('div');e.className=cls;e.innerHTML=html;marks.appendChild(e);return e};
+  REG.forEach(([n,lo,la,rot,sea])=>{const [x,y]=px(lo,la);items.push({k:'reg',x,y,rot,e:mkLab('reg'+(sea?' sea':''),n)})});
+  CITY.forEach(([n,lo,la])=>{const [x,y]=px(lo,la);items.push({k:'city',x,y,e:mkLab('city',`<i></i><span>${n}</span>`)})});
+  [...M.peaks].sort((a,b)=>b.m-a.m).forEach(p=>{
+    const r=7+(p.m-4000)/1642*6;
+    const e=document.createElement('div');e.className='pk';
+    e.innerHTML=`<svg viewBox="-13 -13 26 26"><circle class="ring" r="${r+5}"/><path class="tri" d="M${-r} ${r*.75}L0 ${-r}L${r} ${r*.75}Z"/></svg>`;
+    const lab=mkLab('lab',`${p.name}<b>${p.m.toLocaleString('en')}</b>`);
+    marks.appendChild(e);
+    const o={k:'pk',p,x:p.x,y:p.y,e,lab,w:0};items.push(o);
+    e.onpointerenter=()=>showTip(o);e.onpointerleave=()=>{tip.classList.remove('v');e.classList.remove('on')};
+  });
+  items.forEach(i=>{if(i.lab)i.w=i.lab.offsetWidth});
+}
+
+function showTip(o){
+  const p=o.p,[lo,la]=ll(p.x,p.y);o.e.classList.add('on');
+  tip.innerHTML=`<h2>${p.name}</h2><div class="m">${p.m.toLocaleString('en')} <small>m</small></div>
+  <dl><dt>Country</dt><dd>${p.country}</dd><dt>Sector</dt><dd>${p.sector}</dd><dt>Position</dt><dd>${la.toFixed(2)}°N ${lo.toFixed(2)}°E</dd><dt>vs Elbrus</dt><dd>${p.m===5642?'highest':'−'+(5642-p.m).toLocaleString('en')+' m'}</dd></dl><p>${p.note}</p>`;
+  const r=o.e.getBoundingClientRect(),tw=236,th=tip.offsetHeight||190;
+  let x=r.right+8,y=r.top-6;if(x+tw>vw-8)x=r.left-tw-8;if(y+th>vh-8)y=vh-th-8;if(y<8)y=8;
+  tip.style.transform=`translate(${x}px,${y}px)`;tip.classList.add('v');
+}
+
+function layout(){
+  const r=z/Z0,placed=[];
+  for(const i of items){
+    const sx=(i.x-cx)*z+vw/2,sy=(i.y-cy)*z+vh/2;
+    const on=sx>-120&&sx<vw+120&&sy>-60&&sy<vh+60;
+    if(i.k==='reg'){
+      i.e.style.display=on&&r<(i.rot?2.6:1.9)?'':'none';
+      i.e.style.transform=`translate(${sx}px,${sy}px) rotate(${i.rot}deg) scale(${Math.min(1.25,.85+r*.2)}) translate(-50%,-50%)`;
+      i.e.style.opacity=Math.max(0,Math.min(1,(i.rot?2.6:1.9)-r));
+    }else if(i.k==='city'){
+      i.e.style.display=on&&r>.95?'':'none';i.e.style.transform=`translate(${sx}px,${sy}px)`;
+    }else{
+      i.e.style.display=on?'':'none';
+      const s=Math.min(1.35,.75+r*.28);
+      i.e.style.transform=`translate(${sx}px,${sy}px) scale(${s})`;
+      const lw=i.w+(r>1.8?0:-i.lab.querySelector('b').offsetWidth);
+      const bx=sx+10,by=sy-8,hit=placed.some(q=>bx<q[2]&&bx+i.w>q[0]&&by<q[3]&&by+22>q[1]);
+      const show=on&&!hit;
+      i.lab.style.display=show?'':'none';i.lab.querySelector('b').style.display=r>1.4?'':'none';
+      i.lab.style.transform=`translate(${bx}px,${by}px)`;
+      if(show)placed.push([bx,by,bx+i.w+4,by+22]);
+    }
+  }
+}
+
+function frame(){
+  if(dirty){
+    dirty=0;gl.viewport(0,0,cv.width,cv.height);
+    gl.uniform2f(u.res,vw,vh);gl.uniform2f(u.size,W,H);gl.uniform2f(u.c,cx,cy);
+    gl.uniform1f(u.z,z);gl.uniform1f(u.dpr,dpr);gl.uniform1f(u.oy,M.oy);gl.uniform1f(u.n,M.n);gl.uniform1i(u.mode,mode);
+    gl.drawArrays(gl.TRIANGLES,0,3);layout();
+  }
+  requestAnimationFrame(frame);
+}
+
+// pan / zoom
+let drag=null;
+cv.onpointerdown=e=>{drag=[e.clientX,e.clientY,cx,cy];cv.setPointerCapture(e.pointerId);cv.classList.add('drag')};
+cv.onpointerup=()=>{drag=null;cv.classList.remove('drag')};
+cv.onpointermove=e=>{
+  if(drag){cx=drag[2]-(e.clientX-drag[0])/z;cy=drag[3]-(e.clientY-drag[1])/z;dirty=1}
+};
+addEventListener('wheel',e=>{
+  e.preventDefault();
+  const wx=cx+(e.clientX-vw/2)/z,wy=cy+(e.clientY-vh/2)/z;
+  z*=Math.exp(-e.deltaY*.0015);clampView();
+  cx=wx-(e.clientX-vw/2)/z;cy=wy-(e.clientY-vh/2)/z;
+},{passive:false});
+addEventListener('resize',()=>{if(!M)return;const o=Z0;resize();Z0=Math.min(vw/W,vh/H);z*=Z0/o});
+$('tog').onclick=e=>{const m=e.target.dataset.m;if(m==null)return;mode=+m;
+  [...$('tog').children].forEach(b=>b.classList.toggle('a',b===e.target));document.body.classList.toggle('ht',mode===1);dirty=1};
+init();
+</script>
+</body>
+</html>
