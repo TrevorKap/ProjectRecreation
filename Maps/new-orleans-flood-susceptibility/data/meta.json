@@ -1,0 +1,253 @@
+{
+ "bbox": [
+  -90.575,
+  29.7,
+  -89.525,
+  30.42
+ ],
+ "tiles": [
+  {
+   "url": "./data/susceptibility_west.png",
+   "bbox": [
+    -90.575,
+    29.7,
+    -90.05000000000001,
+    30.42
+   ]
+  },
+  {
+   "url": "./data/susceptibility_east.png",
+   "bbox": [
+    -90.05000000000001,
+    29.7,
+    -89.525,
+    30.42
+   ]
+  }
+ ],
+ "weights": {
+  "elev": 0.4,
+  "sink": 0.15,
+  "water": 0.25,
+  "imperv": 0.2
+ },
+ "ramp": [
+  "#D4E7F5",
+  "#8FBDE6",
+  "#4E86D2",
+  "#2C5CC6",
+  "#1B3FB4"
+ ],
+ "landmarks": {
+  "Lakeview": [
+   -90.108,
+   30.005
+  ],
+  "Gentilly": [
+   -90.045,
+   30.0
+  ],
+  "Lower Ninth Ward": [
+   -90.01,
+   29.965
+  ],
+  "New Orleans East": [
+   -89.96,
+   30.02
+  ],
+  "Mid-City": [
+   -90.095,
+   29.975
+  ],
+  "French Quarter": [
+   -90.0645,
+   29.9584
+  ],
+  "Garden District": [
+   -90.085,
+   29.929
+  ],
+  "Uptown": [
+   -90.12,
+   29.93
+  ],
+  "Metairie": [
+   -90.178,
+   29.984
+  ],
+  "Kenner": [
+   -90.242,
+   29.994
+  ],
+  "Chalmette": [
+   -89.963,
+   29.943
+  ],
+  "Gretna": [
+   -90.054,
+   29.914
+  ],
+  "Slidell": [
+   -89.781,
+   30.275
+  ],
+  "Mandeville": [
+   -90.066,
+   30.358
+  ],
+  "LaPlace": [
+   -90.482,
+   30.07
+  ],
+  "Belle Chasse": [
+   -89.99,
+   29.855
+  ]
+ },
+ "check": {
+  "Lakeview": {
+   "elev_m": -1.59,
+   "pct": 93
+  },
+  "Gentilly": {
+   "elev_m": -0.32,
+   "pct": 86
+  },
+  "Lower Ninth Ward": {
+   "elev_m": -0.63,
+   "pct": 93
+  },
+  "New Orleans East": {
+   "elev_m": 0.43,
+   "pct": 64
+  },
+  "Mid-City": {
+   "elev_m": -0.47,
+   "pct": 79
+  },
+  "French Quarter": {
+   "elev_m": 1.76,
+   "pct": 40
+  },
+  "Garden District": {
+   "elev_m": 1.31,
+   "pct": 35
+  },
+  "Uptown": {
+   "elev_m": 1.56,
+   "pct": 26
+  },
+  "Metairie": {
+   "elev_m": -0.89,
+   "pct": 70
+  },
+  "Kenner": {
+   "elev_m": -0.1,
+   "pct": 49
+  },
+  "Chalmette": {
+   "elev_m": 1.11,
+   "pct": 80
+  },
+  "Gretna": {
+   "elev_m": -0.06,
+   "pct": 60
+  },
+  "Slidell": {
+   "elev_m": 1.79,
+   "pct": 32
+  },
+  "Mandeville": {
+   "elev_m": 2.35,
+   "pct": 45
+  },
+  "LaPlace": {
+   "elev_m": 3.54,
+   "pct": 16
+  },
+  "Belle Chasse": {
+   "elev_m": 0.7,
+   "pct": 49
+  }
+ },
+ "parishes": [
+  {
+   "name": "St. Charles",
+   "land_km2": 721.3,
+   "below_sea_pct": 12.4,
+   "top_fifth_pct": 10.5,
+   "median_elev_m": 0.48
+  },
+  {
+   "name": "St. John the Baptist",
+   "land_km2": 313.4,
+   "below_sea_pct": 0.3,
+   "top_fifth_pct": 2.7,
+   "median_elev_m": 0.7
+  },
+  {
+   "name": "St. Bernard",
+   "land_km2": 588.7,
+   "below_sea_pct": 25.9,
+   "top_fifth_pct": 31.0,
+   "median_elev_m": 0.36
+  },
+  {
+   "name": "Hancock Co.",
+   "land_km2": 267.6,
+   "below_sea_pct": 0.4,
+   "top_fifth_pct": 6.6,
+   "median_elev_m": 4.08
+  },
+  {
+   "name": "Plaquemines",
+   "land_km2": 368.0,
+   "below_sea_pct": 53.7,
+   "top_fifth_pct": 40.0,
+   "median_elev_m": -0.08
+  },
+  {
+   "name": "Jefferson",
+   "land_km2": 487.5,
+   "below_sea_pct": 42.7,
+   "top_fifth_pct": 39.0,
+   "median_elev_m": 0.24
+  },
+  {
+   "name": "St. Tammany",
+   "land_km2": 900.9,
+   "below_sea_pct": 2.9,
+   "top_fifth_pct": 9.3,
+   "median_elev_m": 3.15
+  },
+  {
+   "name": "Orleans",
+   "land_km2": 426.8,
+   "below_sea_pct": 47.0,
+   "top_fifth_pct": 50.8,
+   "median_elev_m": 0.06
+  },
+  {
+   "name": "Tangipahoa",
+   "land_km2": 286.7,
+   "below_sea_pct": 0.3,
+   "top_fifth_pct": 1.7,
+   "median_elev_m": 0.52
+  },
+  {
+   "name": "Livingston",
+   "land_km2": 84.3,
+   "below_sea_pct": 0.3,
+   "top_fifth_pct": 7.0,
+   "median_elev_m": 0.61
+  },
+  {
+   "name": "Lafourche",
+   "land_km2": 261.8,
+   "below_sea_pct": 7.0,
+   "top_fifth_pct": 3.0,
+   "median_elev_m": 0.49
+  }
+ ],
+ "land_share": 0.581
+}
