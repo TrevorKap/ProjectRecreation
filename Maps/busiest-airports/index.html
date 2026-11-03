@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The 30 Busiest Airports</title>
+<meta name="description" content="The 30 busiest airports in the world by 2025 passengers, with the airline routes that connect them.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2307090B'/%3E%3Ccircle cx='8' cy='8' r='4' fill='%23FFB23D'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<style>
+  :root{ --bg:#07090B; --ink:#EDEFEA; --soft:#A9B3AE; --faint:#7A8680; --accent:#FFB23D; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--ink); font-family:"Barlow",system-ui,sans-serif; }
+  #map{ position:fixed; inset:0; }
+  #map canvas,#map svg{ position:absolute; inset:0; width:100%; height:100%; }
+  #card{ position:fixed; z-index:5; left:24px; bottom:22px; max-width:420px; text-shadow:0 0 6px #07090B,0 0 2px #07090B; }
+  .kicker{ font:600 13px "Barlow Condensed",sans-serif; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); margin:0 0 4px; }
+  h1{ font:700 clamp(2.2rem,4.4vw,3.4rem)/.92 "Barlow Condensed",sans-serif; text-transform:uppercase; margin:0 0 10px; }
+  .blurb{ font-size:14px; line-height:1.42; color:var(--soft); margin:0 0 12px; }
+  .key{ display:flex; gap:26px; align-items:flex-end; font-size:12px; line-height:1.2; color:var(--soft); }
+  .key b{ display:block; font-weight:600; color:var(--ink); margin-bottom:5px; }
+  .ramp{ display:flex; align-items:center; gap:6px; }
+  .ramp i{ width:110px; height:5px; background:linear-gradient(90deg,#2a6f97,#3a9bb4,#a4fc3c,#fc8231,#d62828); }
+  .sizes{ display:flex; align-items:flex-end; gap:8px; }
+  .sizes span{ display:flex; align-items:center; gap:4px; }
+  .sizes i{ display:block; border-radius:50%; background:#fff; border:1.5px solid var(--bg); }
+  #credit{ position:fixed; z-index:5; right:18px; bottom:14px; max-width:330px; text-align:right; font-size:12px; line-height:1.4; color:var(--faint); }
+  #tip{ position:fixed; z-index:9; pointer-events:none; opacity:0; width:260px; padding:10px 12px; background:var(--bg); border:1px solid #3a4440; }
+  #tip .nm{ font-size:12px; color:var(--soft); margin:0 0 2px; }
+  #tip .big{ font:700 30px/1 "Barlow Condensed",sans-serif; margin:0 0 8px; }
+  #tip .big span{ font:500 12px "Barlow",sans-serif; color:var(--soft); margin-left:6px; }
+  #tip dl{ display:grid; grid-template-columns:auto 1fr; gap:3px 12px; margin:0; font-size:12px; }
+  #tip dt{ color:var(--faint); } #tip dd{ margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+  .dot{ fill:#fff; stroke:#07090B; stroke-width:1.5; }
+  .dot.on{ fill:var(--accent); }
+  .lbl{ font:600 12px "Barlow",sans-serif; fill:var(--ink); paint-order:stroke; stroke:#07090B; stroke-width:3px; stroke-linejoin:round; pointer-events:none; letter-spacing:.02em; }
+  .co1{ font:700 27px "Barlow Condensed",sans-serif; text-transform:uppercase; fill:#fff; paint-order:stroke; stroke:#07090B; stroke-width:5px; stroke-linejoin:round; }
+  .co2{ font:500 17px "Barlow",sans-serif; fill:var(--soft); paint-order:stroke; stroke:#07090B; stroke-width:4px; stroke-linejoin:round; }
+  .lead{ stroke:#fff; stroke-width:1.5; fill:none; }
+  #slideHead,#slideFoot{ display:none; }
+  body.slide #card > :not(.key), body.slide #credit{ display:none; }
+  body.slide #card{ left:54px; bottom:100px; max-width:none; }
+  body.slide .key{ font-size:19px; gap:40px; }
+  body.slide .ramp i{ width:200px; height:8px; }
+  body.slide:not(.s2) .key{ display:none; }
+  body.slide #slideHead{ display:block; position:fixed; z-index:5; left:54px; right:54px; top:56px; }
+  body.slide #slideHead h2{ font:700 66px/.94 "Barlow Condensed",sans-serif; text-transform:uppercase; margin:0 0 16px; }
+  body.s1 #slideHead h2{ font-size:128px; line-height:.88; }
+  body.slide #slideHead p{ font-size:31px; line-height:1.28; color:var(--soft); margin:0; max-width:900px; }
+  body.slide #slideFoot{ display:flex; justify-content:space-between; position:fixed; z-index:5; left:54px; right:54px; bottom:38px; font-size:18px; color:var(--faint); }
+</style>
+</head>
+<body>
+<div id="map" role="img" aria-label="World map of the 30 busiest airports, with airline routes drawn between airports"><canvas id="base"></canvas><canvas id="fan"></canvas><svg id="top"></svg></div>
+<section id="card" aria-label="About this map">
+  <p class="kicker">Passenger traffic, 2025</p>
+  <h1>The 30 busiest airports</h1>
+  <p class="blurb" id="blurb"></p>
+  <div class="key">
+    <div><b>Airlines on a route</b><div class="ramp"><span>1</span><i></i><span>10</span></div></div>
+    <div><b>Passengers a year</b><div class="sizes" id="sizes"></div></div>
+  </div>
+</section>
+<p id="credit">Passengers: Wikipedia, 2025. Routes: OpenFlights, 2014 schedules. Routes under 500 km are hidden.</p>
+<div id="slideHead"><h2 id="sh2"></h2><p id="shp"></p></div>
+<div id="slideFoot"><span>Passengers: Wikipedia, 2025. Routes: OpenFlights, 2014 schedules.</span><span id="sn"></span></div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+var AIRPORTS = [{"rank":1,"name":"Hartsfield–Jackson Atlanta International Airport","city":"Atlanta","country":"United States","iata":"ATL","pax":106302208,"lon":-84.43,"lat":33.64},{"rank":2,"name":"Dubai International Airport","city":"Garhoud","country":"United Arab Emirates","iata":"DXB","pax":95192160,"lon":55.36,"lat":25.25},{"rank":3,"name":"Tokyo Haneda Airport","city":"Ōta","country":"Japan","iata":"HND","pax":91679814,"lon":139.78,"lat":35.55},{"rank":4,"name":"Dallas Fort Worth International Airport","city":"Dallas–Fort Worth","country":"United States","iata":"DFW","pax":85660127,"lon":-97.04,"lat":32.9},{"rank":5,"name":"Shanghai Pudong International Airport","city":"Pudong","country":"China","iata":"PVG","pax":84994548,"lon":121.81,"lat":31.14},{"rank":6,"name":"O'Hare International Airport","city":"Chicago","country":"United States","iata":"ORD","pax":84856018,"lon":-87.9,"lat":41.98},{"rank":7,"name":"Heathrow Airport","city":"Hillingdon","country":"United Kingdom","iata":"LHR","pax":84482126,"lon":-0.46,"lat":51.47},{"rank":8,"name":"Istanbul Airport","city":"Arnavutköy","country":"Turkey","iata":"IST","pax":84437710,"lon":28.75,"lat":41.28},{"rank":9,"name":"Guangzhou Baiyun International Airport","city":"Baiyun-Huadu","country":"China","iata":"CAN","pax":83582952,"lon":113.3,"lat":23.39},{"rank":10,"name":"Denver International Airport","city":"Denver","country":"United States","iata":"DEN","pax":82427962,"lon":-104.67,"lat":39.86},{"rank":11,"name":"Indira Gandhi International Airport","city":"Palam","country":"India","iata":"DEL","pax":78148081,"lon":77.1,"lat":28.57},{"rank":12,"name":"Seoul Incheon International Airport","city":"Jung District","country":"South Korea","iata":"ICN","pax":74126912,"lon":126.45,"lat":37.47},{"rank":13,"name":"Los Angeles International Airport","city":"Los Angeles","country":"United States","iata":"LAX","pax":73709594,"lon":-118.41,"lat":33.94},{"rank":14,"name":"Charles de Gaulle Airport","city":"Roissy-en-France","country":"France","iata":"CDG","pax":72029407,"lon":2.55,"lat":49.01},{"rank":15,"name":"Beijing Capital International Airport","city":"Chaoyang-Shunyi","country":"China","iata":"PEK","pax":70742712,"lon":116.58,"lat":40.08},{"rank":16,"name":"Singapore Changi Airport","city":"Changi","country":"Singapore","iata":"SIN","pax":69982000,"lon":103.99,"lat":1.35},{"rank":17,"name":"Amsterdam Airport Schiphol","city":"Haarlemmermeer","country":"Netherlands","iata":"AMS","pax":68771592,"lon":4.76,"lat":52.31},{"rank":18,"name":"Adolfo Suárez Madrid–Barajas Airport","city":"Community of Madrid","country":"Spain","iata":"MAD","pax":68118754,"lon":-3.56,"lat":40.47},{"rank":19,"name":"Shenzhen Bao'an International Airport","city":"Bao'an","country":"China","iata":"SZX","pax":66485213,"lon":113.81,"lat":22.64},{"rank":20,"name":"Kuala Lumpur International Airport","city":"Sepang","country":"Malaysia","iata":"KUL","pax":63409501,"lon":101.71,"lat":2.75},{"rank":21,"name":"Frankfurt Airport","city":"Frankfurt","country":"Germany","iata":"FRA","pax":63189666,"lon":8.57,"lat":50.03},{"rank":22,"name":"Suvarnabhumi Airport","city":"Bang Phli","country":"Thailand","iata":"BKK","pax":62902183,"lon":100.75,"lat":13.68},{"rank":23,"name":"John F. Kennedy International Airport","city":"Queens","country":"United States","iata":"JFK","pax":62629455,"lon":-73.78,"lat":40.64},{"rank":24,"name":"Hong Kong International Airport","city":"Chek Lap Kok","country":"Hong Kong","iata":"HKG","pax":60992000,"lon":113.92,"lat":22.31},{"rank":25,"name":"Orlando International Airport","city":"Orlando","country":"United States","iata":"MCO","pax":57675573,"lon":-81.31,"lat":28.43},{"rank":26,"name":"Josep Tarradellas Barcelona–El Prat Airport","city":"Catalonia","country":"Spain","iata":"BCN","pax":57483036,"lon":2.08,"lat":41.3},{"rank":27,"name":"Chengdu Tianfu International Airport","city":"Jianyang","country":"China","iata":"TFU","pax":56686738,"lon":104.44,"lat":30.31},{"rank":28,"name":"Chhatrapati Shivaji Maharaj International Airport","city":"Santacruz-Sahar","country":"India","iata":"BOM","pax":55500000,"lon":72.87,"lat":19.09},{"rank":29,"name":"Miami International Airport","city":"Miami-Dade County","country":"United States","iata":"MIA","pax":55314661,"lon":-80.29,"lat":25.79},{"rank":30,"name":"Harry Reid International Airport","city":"Las Vegas","country":"United States","iata":"LAS","pax":54989185,"lon":-115.15,"lat":36.08}];
+var CITY = {"ATL":"Atlanta","DXB":"Dubai","HND":"Tokyo","DFW":"Dallas","PVG":"Shanghai","ORD":"Chicago","LHR":"London","IST":"Istanbul","CAN":"Guangzhou","DEN":"Denver","DEL":"Delhi","ICN":"Seoul","LAX":"Los Angeles","CDG":"Paris","PEK":"Beijing","SIN":"Singapore","AMS":"Amsterdam","MAD":"Madrid","SZX":"Shenzhen","KUL":"Kuala Lumpur","FRA":"Frankfurt","BKK":"Bangkok","JFK":"New York","HKG":"Hong Kong","MCO":"Orlando","BCN":"Barcelona","TFU":"Chengdu","BOM":"Mumbai","MIA":"Miami","LAS":"Las Vegas"};
+var ROUTES = null, HUBS = null, land = null;
+var fmt = function(n){ return (n/1e6).toFixed(1); };
+var byCode = {}; AIRPORTS.forEach(function(a){ byCode[a.iata] = a; });
+var maxP = d3.max(AIRPORTS, function(p){ return p.pax; });
+var total = d3.sum(AIRPORTS, function(p){ return p.pax; });
+var nUS = AIRPORTS.filter(function(a){ return a.country==="United States"; }).length;
+var rad = function(p){ return 3 + 2.5*Math.sqrt(p/maxP); };
+var dests = function(c){ return HUBS && HUBS[c] ? HUBS[c].length : 0; };
+
+document.getElementById("blurb").textContent = "Together they handled " + (total/1e9).toFixed(2) + " billion passengers in 2025. " + nUS + " are in the United States. Atlanta leads with " + Math.round(maxP/1e6) + " million, " + Math.round((maxP-AIRPORTS[1].pax)/1e6) + " million ahead of Dubai.";
+d3.select("#sizes").selectAll("span").data([55e6,106e6]).join("span").html(function(v){ return '<i style="width:'+2*rad(v)+'px;height:'+2*rad(v)+'px"></i>'+Math.round(v/1e6)+'M'; });
+
+var SLIDE = +(new URLSearchParams(location.search).get("slide")) || 0;
+var WORLD = [[-175,-58],[180,78]];
+var SLIDES = {
+  1:{ t:function(){ return (total/1e9).toFixed(2)+" billion passengers"; }, p:function(){ return "That is how many people passed through just 30 airports in 2025."; }, box:[-125,-45,150,72], y:[440,1230] },
+  2:{ t:function(){ return "The world's busiest airports"; }, p:function(){ return "Dot size is 2025 passengers. Each line is an airline route, colored by how many airlines fly it."; }, box:[-175,-56,180,80], y:[330,1070] },
+  3:{ t:function(){ return "Atlanta is "+Math.round((maxP-AIRPORTS[1].pax)/1e6)+" million passengers ahead"; }, p:function(){ return fmt(maxP)+" million in 2025, against "+fmt(AIRPORTS[1].pax)+" million at Dubai. "+nUS+" of the 30 are American."; },
+      box:[-128,22,-62,50], y:[340,1270], hub:"ATL", co:[{c:"ATL",dx:40,dy:150,a:"start",t1:function(){ return dests("ATL")+" airports served nonstop"; },t2:"Atlanta, 2014 schedules"}] },
+  4:{ t:function(){ return "Paris had the widest network"; }, p:function(){ return "Charles de Gaulle had nonstop service to "+dests("CDG")+" airports in 2014 schedules. Atlanta had "+dests("ATL")+" and carries "+Math.round((byCode.ATL.pax/byCode.CDG.pax-1)*100)+"% more passengers."; },
+      box:[-10,32,30,62], y:[420,1250], hub:"CDG", co:[{c:"CDG",dx:90,dy:-230,a:"start",t1:function(){ return dests("CDG")+" airports served nonstop"; },t2:"Paris, 2014 schedules"}] },
+  5:{ t:function(){ return "Chengdu Tianfu opened in 2021 and is already #"+byCode.TFU.rank; }, p:function(){ return "Six of the 30 are in China, counting Hong Kong. Tianfu has no lines because the route data predates it."; },
+      box:[68,-4,146,48], y:[440,1270], co:[{c:"TFU",dx:-110,dy:-150,a:"end",t1:function(){ return "Chengdu Tianfu"; },t2:function(){ return "Opened June 2021, "+fmt(byCode.TFU.pax)+"M passengers"; }}] }
+};
+var CFG = SLIDES[SLIDE];
+if(SLIDE){
+  document.body.classList.add("slide","s"+SLIDE);
+  [["top","to bottom",{top:"0",height:(CFG.y[0]+20)+"px"}],["bot","to top",{bottom:"0",height:"calc(100vh - "+(CFG.y[1]-10)+"px)"}]].forEach(function(b){
+    var d = d3.select("body").append("div").style("position","fixed").style("left","0").style("right","0").style("z-index","4").style("pointer-events","none")
+      .style("background","linear-gradient("+b[1]+",#07090B 0,#07090B 72%,rgba(7,9,11,0) 100%)");
+    Object.keys(b[2]).forEach(function(k){ d.style(k,b[2][k]); });
+  });
+  d3.select("#sn").text(SLIDE+" / 5");
+}
+
+function renderHead(){ if(SLIDE){ d3.select("#sh2").text(CFG.t()); d3.select("#shp").text(CFG.p()); } }
+renderHead();
+var lineColor = d3.scaleSequential(d3.interpolateTurbo).domain([0,1]);
+var base = document.getElementById("base"), fan = document.getElementById("fan"), svg = d3.select("#top"), proj = d3.geoNaturalEarth1();
+var hovered = null;
+function ctxOf(c,W,H){ var dpr = window.devicePixelRatio||1; c.width=W*dpr; c.height=H*dpr; var x=c.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,W,H); return x; }
+function fitView(W,H){
+  var box = CFG && CFG.box ? CFG.box : null;
+  var ext = SLIDE ? [[14,CFG.y[0]],[W-14,CFG.y[1]]] : [[12,24],[W-12,H-24]];
+  if(box){
+    var edge = []; for(var i=0;i<=20;i++){ var a=box[0]+(box[2]-box[0])*i/20, b=box[1]+(box[3]-box[1])*i/20; edge.push([a,box[1]],[a,box[3]],[box[0],b],[box[2],b]); }
+    proj.fitExtent(ext, {type:"MultiPoint",coordinates:edge});
+  }
+  else { proj.fitExtent(ext, {type:"Sphere"}); }
+}
+function drawFan(){
+  var W = base.clientWidth, H = base.clientHeight, ctx = ctxOf(fan,W,H);
+  var code = hovered || (CFG && CFG.hub); if(!code || !HUBS || !HUBS[code]) return;
+  var a = byCode[code], path = d3.geoPath(proj, ctx);
+  ctx.fillStyle = "rgba(7,9,11,0.62)"; ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation = "lighter"; ctx.strokeStyle = "#FFB23D"; ctx.globalAlpha = 0.5; ctx.lineWidth = SLIDE ? 1.6 : 1;
+  ctx.beginPath();
+  HUBS[code].forEach(function(d){ path({type:"LineString",coordinates:[[a.lon,a.lat],d]}); });
+  ctx.stroke(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+}
+function draw(){
+  var W = base.clientWidth, H = base.clientHeight;
+  if(W<50 || H<50 || !land) return;
+  fitView(W,H);
+  var K = SLIDE ? 1.5 : 1, z = Math.max(1, Math.min(3, proj.scale()/(W/5.3)));
+  var ctx = ctxOf(base,W,H), path = d3.geoPath(proj, ctx);
+  ctx.beginPath(); path(land); ctx.fillStyle="#141C20"; ctx.fill(); ctx.strokeStyle="#28363B"; ctx.lineWidth=.5; ctx.stroke();
+  if(ROUTES){
+    var A = ROUTES.airports;
+    ctx.globalCompositeOperation = "lighter";
+    for(var w=1; w<=10; w++){
+      var t = Math.log(w)/Math.log(10);
+      ctx.beginPath();
+      ROUTES.pairs.forEach(function(p){ if(p[2]===w) path({type:"LineString", coordinates:[[A[p[0]][1],A[p[0]][2]],[A[p[1]][1],A[p[1]][2]]]}); });
+      ctx.strokeStyle = lineColor(0.18+0.82*t); ctx.globalAlpha = 0.07+0.3*t; ctx.lineWidth = (0.4+0.2*w)*Math.sqrt(z)*(SLIDE?1.3:1); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+  }
+  drawFan();
+  svg.attr("viewBox","0 0 "+W+" "+H); svg.selectAll("*").remove();
+  var pts = AIRPORTS.map(function(d){ var xy = proj([d.lon,d.lat]); return {d:d,x:xy[0],y:xy[1],r:rad(d.pax)*K}; });
+  var inView = function(p){ return p.x>-4 && p.x<W+4 && p.y>(SLIDE?CFG.y[0]-30:-4) && p.y<(SLIDE?CFG.y[1]+30:H+4); };
+  var placed = [];
+  var hit = function(a){ return placed.some(function(b){ return !(a.x2<b.x1||a.x1>b.x2||a.y2<b.y1||a.y1>b.y2); }); };
+  if(SLIDE){ placed.push({x1:0,y1:0,x2:W,y2:CFG.y[0]-10}, {x1:0,y1:CFG.y[1]+10,x2:W,y2:H}); if(SLIDE===2) placed.push({x1:0,y1:CFG.y[1]-60,x2:W,y2:H}); }
+  else { var cb = document.getElementById("card").getBoundingClientRect(); placed.push({x1:cb.left-8,y1:cb.top-8,x2:cb.right+8,y2:cb.bottom+8}); }
+  pts.forEach(function(p){ placed.push({x1:p.x-p.r-1,y1:p.y-p.r-1,x2:p.x+p.r+1,y2:p.y+p.r+1}); });
+  var callouts = [];
+  if(SLIDE && CFG.co){ CFG.co.forEach(function(c){
+    var p = pts.filter(function(q){ return q.d.iata===c.c; })[0]; if(!p) return;
+    var t1 = typeof c.t1==="function"? c.t1():c.t1, t2 = typeof c.t2==="function"? c.t2():c.t2;
+    var w = Math.max(t1.length*14.5, t2.length*8.6), ex = p.x+c.dx, ey = p.y+c.dy;
+    var x1 = c.a==="end" ? ex-w : ex;
+    placed.push({x1:x1-4,x2:x1+w+4,y1:ey-26,y2:ey+26});
+    callouts.push({p:p,ex:ex,ey:ey,a:c.a,t1:t1,t2:t2});
+  }); }
+  var fs = SLIDE ? 15 : 12, cw = SLIDE ? 8 : 6.9, labs = [];
+  pts.filter(inView).forEach(function(p){
+    var w = CITY[p.d.iata].length*cw+4, g = p.r+4;
+    [[g,0,"start"],[-g,0,"end"],[g,-9,"start"],[-g,-9,"end"],[g,9,"start"],[-g,9,"end"],[0,-g-4,"middle"],[0,g+12,"middle"]].some(function(c){
+      var x1 = c[2]==="start" ? p.x+c[0] : c[2]==="end" ? p.x+c[0]-w : p.x-w/2;
+      var r = {x1:x1,x2:x1+w,y1:p.y+c[1]-fs/2-2,y2:p.y+c[1]+fs/2+2};
+      if(r.x1<4||r.x2>W-4||hit(r)) return false;
+      placed.push(r); labs.push({iata:p.d.iata,x:p.x+c[0],y:p.y+c[1]+fs*0.36,a:c[2]}); return true;
+    });
+  });
+  svg.append("g").selectAll("circle").data(pts.slice().sort(function(a,b){ return b.d.pax-a.d.pax; })).join("circle").attr("class","dot")
+    .attr("cx",function(p){ return p.x; }).attr("cy",function(p){ return p.y; }).attr("r",function(p){ return p.r; })
+    .attr("data-c",function(p){ return p.d.iata; })
+    .on("mouseenter",function(e,p){ setHover(p.d.iata); tip(e,p.d); }).on("mousemove",function(e,p){ tip(e,p.d); })
+    .on("mouseleave",function(){ setHover(null); document.getElementById("tip").style.opacity=0; });
+  svg.append("g").selectAll("text").data(labs).join("text").attr("class","lbl").style("font-size",fs+"px")
+    .attr("x",function(d){ return d.x; }).attr("y",function(d){ return d.y; }).attr("text-anchor",function(d){ return d.a; }).text(function(d){ return CITY[d.iata]; });
+  callouts.forEach(function(c){
+    var g = svg.append("g");
+    var ang = Math.atan2(c.ey-c.p.y, c.ex-c.p.x);
+    g.append("line").attr("class","lead").attr("x1",c.p.x+Math.cos(ang)*(c.p.r+3)).attr("y1",c.p.y+Math.sin(ang)*(c.p.r+3)).attr("x2",c.ex).attr("y2",c.ey);
+    g.append("text").attr("class","co1").attr("x",c.ex).attr("y",c.ey+22).attr("text-anchor",c.a==="end"?"end":"start").text(c.t1);
+    g.append("text").attr("class","co2").attr("x",c.ex).attr("y",c.ey+44).attr("text-anchor",c.a==="end"?"end":"start").text(c.t2);
+  });
+}
+function setHover(c){ hovered = c; d3.selectAll(".dot").classed("on", function(p){ return p.d.iata===c; }); drawFan(); }
+function tip(e,d){
+  var t = document.getElementById("tip"), n = dests(d.iata);
+  t.innerHTML = '<p class="nm">'+d.name+'</p><p class="big">'+fmt(d.pax)+'M<span>passengers, 2025</span></p><dl><dt>Rank</dt><dd>'+d.rank+' of 30</dd><dt>Location</dt><dd>'+d.city+', '+d.country+'</dd><dt>Code</dt><dd>'+d.iata+'</dd><dt>Nonstop destinations, 2014</dt><dd>'+(n||"opened 2021")+'</dd></dl>';
+  var x = e.clientX+16, y = e.clientY+16; if(x+270>innerWidth) x = e.clientX-276; if(y+170>innerHeight) y = e.clientY-176;
+  t.style.left = x+"px"; t.style.top = y+"px"; t.style.opacity = 1;
+}
+fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(function(r){ return r.json(); }).then(function(w){ land = topojson.feature(w, w.objects.countries); draw(); });
+fetch("./routes.json").then(function(r){ return r.json(); }).then(function(d){ ROUTES = d; draw(); });
+fetch("./hubs.json").then(function(r){ return r.json(); }).then(function(d){ HUBS = d; renderHead(); draw(); });
+new ResizeObserver(draw).observe(document.getElementById("map"));
+</script>
+</body>
+</html>
