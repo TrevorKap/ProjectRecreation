@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A scrolling map story: where Cape Town's open land could help with violent crime and hunger, using SAPS 2024/25 murder statistics, the City's 2024 Household Survey and a constraint and opportunity model.">
+<title>What Cape Town Should Build</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230B2472'/%3E%3Cpolygon points='8,2 14,8 8,14 2,8' fill='%23FFB81C'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<style>
+  :root{
+    --bg:#F4E9D2; --card:#F7EFDD; --ink:#0F1D45; --soft:#4A5677; --faint:#5A6180; --navy:#0B2472;
+    --red:#B23A2C; --green:#2A8F5F; --gold:#E2A72E; --rule:rgba(15,29,69,.18);
+    --nd:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='36' viewBox='0 0 48 36'%3E%3Crect width='48' height='36' fill='%230B2472'/%3E%3Cpolygon points='24,3 45,18 24,33 3,18' fill='%23FFB81C' stroke='%23000' stroke-width='2'/%3E%3Cpolygon points='24,10 35,18 24,26 13,18' fill='%23DE3831' stroke='%23000' stroke-width='2'/%3E%3Cpolygon points='24,15 28,18 24,21 20,18' fill='%23007749'/%3E%3Cpath d='M0 0h9L0 9zM48 0h-9l9 9zM0 36h9L0 27zM48 36h-9l9-9z' fill='%23007749' stroke='%23000' stroke-width='1.5'/%3E%3Cpath d='M0 0h48M0 36h48' stroke='%23000' stroke-width='4'/%3E%3C/svg%3E");
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font-family:"Figtree",ui-sans-serif,system-ui,sans-serif;font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased;}
+  a{color:var(--red);text-underline-offset:3px;}
+  #map{position:fixed;inset:0;width:100%;height:100dvh;}
+  .mapboxgl-ctrl-logo{filter:invert(.15) opacity(.55);}
+  .mapboxgl-ctrl-attrib{font-size:10px;}
+
+  .story{position:relative;z-index:2;pointer-events:none;width:min(470px,calc(100vw - 32px));margin-left:clamp(16px,4vw,48px);padding:0 0 30vh;}
+  .step{pointer-events:auto;margin:0 0 72vh;background:var(--card);border:2px solid var(--ink);padding:22px 24px 20px;}
+  .step:first-child{margin-top:12vh;}
+  .step.lead{border:0;padding:0;background:var(--navy);color:#FFF8E8;}
+  .step.lead .in{padding:28px 26px 26px;}
+  .step.lead .nd{height:22px;background:var(--nd) repeat-x 0 0/29px 22px;}
+  .kicker{font:500 12px "IBM Plex Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--red);margin:0 0 8px;}
+  .lead .kicker{color:#FFB81C;}
+  h1{font:800 clamp(2rem,4.2vw,2.75rem)/1.02 "Bricolage Grotesque",sans-serif;letter-spacing:-.025em;margin:0 0 14px;text-wrap:balance;}
+  h2{font:800 1.55rem/1.08 "Bricolage Grotesque",sans-serif;letter-spacing:-.015em;margin:0 0 12px;text-wrap:balance;}
+  p{margin:0 0 12px;}
+  .lead p{color:#E3DED2;} .lead b{color:#fff;}
+  .step b{font-weight:700;}
+  .num{font:600 .95em "IBM Plex Mono",monospace;}
+  .scroll{font:500 12px "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:#FFB81C;margin:6px 0 0;}
+  .key{border-top:1px solid var(--rule);margin-top:14px;padding-top:12px;display:grid;gap:7px;font-size:13.5px;color:var(--soft);}
+  .key div{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:center;}
+  .key i{display:block;height:14px;}
+  .ramp{display:flex;justify-content:space-between;font:500 11px "IBM Plex Mono",monospace;color:var(--faint);margin-top:3px;}
+  .src{font-size:12.5px;color:var(--faint);margin:10px 0 0;line-height:1.45;}
+  .build{border-top:2px solid var(--green);padding:10px 0 0;margin:14px 0;}
+  .build .t{font:700 15px "Bricolage Grotesque",sans-serif;}
+  .build .d{font-size:14.5px;color:var(--soft);}
+  .facts{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font:500 12.5px "IBM Plex Mono",monospace;color:var(--soft);margin:10px 0 0;}
+  .facts span:nth-child(odd){color:var(--faint);text-transform:uppercase;letter-spacing:.06em;}
+  ol.refs{padding-left:18px;font-size:13px;color:var(--soft);margin:8px 0 0;} ol.refs li{margin:0 0 6px;}
+  .setup{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(244,233,210,.97);padding:32px;text-align:center;}
+  .setup[hidden]{display:none;}
+  @media (max-width:760px){
+    .story{width:calc(100vw - 24px);margin:0 12px;}
+    .step{margin-bottom:60vh;padding:18px 18px 16px;} .step:first-child{margin-top:46vh;}
+    h2{font-size:1.35rem;}
+  }
+</style>
+</head>
+<body>
+<div id="map" role="img" aria-label="Map of Cape Town that changes with each section of the story"></div>
+<div class="setup" id="setup" hidden><p id="setupMsg">Serve the project root over http:// (python serve.py) so the page can read .env and its data.</p></div>
+
+<main class="story" id="story">
+  <section class="step lead" data-ch="murder">
+    <div class="nd"></div>
+    <div class="in">
+      <p class="kicker">Cape Town · crime, hunger and open land</p>
+      <h1>What should Cape Town build, and where?</h1>
+      <p><b><span data-k="half"></span> of the Western Cape's murders</b> happen in ten Cape Town neighbourhoods, about one every <span data-k="hours"></span> hours. The households around them go hungry far more often, and live far from work. This story overlays murder records and a citywide household survey on a model of where the city can and cannot build.</p>
+      <p class="scroll">Scroll ↓</p>
+    </div>
+  </section>
+
+  <section class="step" data-ch="murder">
+    <p class="kicker">1 · Where the killing is</p>
+    <h2>Ten neighbourhoods, <span data-k="murders"></span> murders in a year</h2>
+    <p>In the year to March 2025, <b>Delft</b> recorded <span class="num" data-k="delft"></span> murders, the second highest of any police station in the country. Nyanga, Mfuleni and Philippi East follow. Most sit on the Cape Flats, where apartheid planning pushed Black and Coloured families, far from the city's jobs.</p>
+    <p><span data-k="fell"></span> of the ten fell on the year before. <b>Philippi East</b> rose <span class="num" data-k="pe_up"></span> and <b>Kraaifontein</b> <span class="num" data-k="kf_up"></span>.</p>
+    <div class="key"><div><i style="height:20px;width:20px;border-radius:50%;background:#0F1D45;opacity:.85"></i><span>Murders recorded at the police station, 2024/25. Circle area matches the count.</span></div></div>
+    <p class="src">Circles sit on the police station where it is mapped in OpenStreetMap, otherwise on the area's centre (Nyanga, Mfuleni, Gugulethu, Mitchells Plain). A precinct covers a much larger area than its station. These are counts, not rates per resident.</p>
+  </section>
+
+  <section class="step" data-ch="hunger">
+    <p class="kicker">2 · Who goes hungry</p>
+    <h2>Hunger follows the same map</h2>
+    <p>In the City's 2024 Household Survey, <span class="num" data-k="city_hunger"></span> of households said an adult had gone hungry in the past year for lack of food. In the hungriest third of suburbs it was <span class="num" data-k="hi_hunger"></span>.</p>
+    <p>Those same suburbs reported violent crime against the household at <b><span data-k="hi_violent"></span></b>, against <b><span data-k="lo_violent"></span></b> in the least hungry third. Across <span data-k="corr_n"></span> suburbs the two rates move together closely (correlation <span class="num" data-k="corr"></span>). That is an association, not proof that one causes the other.</p>
+    <div class="key">
+      <div><i style="background:linear-gradient(90deg,#F3E3B5,#E2A72E,#8C2D1E)"></i><span>Households where an adult went hungry</span></div>
+      <div class="ramp" style="grid-template-columns:none;display:flex"><span>0%</span><span>25%</span><span>50%+</span></div>
+    </div>
+    <p class="src">One dot per survey suburb with at least <span data-k="min_n"></span> interviews, weighted to all households. Survey questions cover the past 12 months.</p>
+  </section>
+
+  <section class="step" data-ch="jobs">
+    <p class="kicker">3 · The distance</p>
+    <h2>Far from work, close to a track</h2>
+    <p>The hungriest suburbs score <span class="num" data-k="hi_jobs"></span> on the model's job-access measure, against <span class="num" data-k="lo_jobs"></span> for the least hungry. Around the Khayelitsha and Harare stations it is close to zero.</p>
+    <p>The rail is there. On average the hungriest suburbs are <b><span data-k="hi_rail"></span></b> from a station, closer than the least hungry (<span data-k="lo_rail"></span>). But the Central Line that serves them was suspended for years and only reopened to Khayelitsha in May 2025 and to Mitchells Plain in February 2026. <b>Delft</b>, second deadliest in the country, is <span class="num" data-k="delft_rail"></span> from the nearest station.</p>
+    <div class="key">
+      <div><i style="background:linear-gradient(90deg,rgba(11,36,114,.08),rgba(11,36,114,.8))"></i><span>Job access: commercial and industrial land within about 1.4 km</span></div>
+      <div><i style="height:3px;background:#33465D"></i><span>Rail line</span></div>
+    </div>
+  </section>
+
+  <section class="step" data-ch="land">
+    <p class="kicker">4 · The land</p>
+    <h2>Where the open ground is, and where the City wants growth</h2>
+    <p>Of the open land the constraint and opportunity model finds near jobs and transit, <b><span data-k="opp_uic"></span></b> lies inside the City's own <b>Urban Inner Core</b>, the area its spatial plan marks for growth.</p>
+    <p>Three of the model's top sites, <b><span data-k="cna_sites"></span></b>, fall in areas the City classifies as <b>Critical Natural Assets</b>. The model does not know about them. Leave those alone.</p>
+    <div class="key">
+      <div><i style="background:#B23A2C"></i><span>Constraint (darker is more binding)</span></div>
+      <div><i style="background:#2A8F5F"></i><span>Open land near jobs and transit</span></div>
+      <div><i style="border:2px dashed #0B2472;background:rgba(11,36,114,.06);height:16px"></i><span>Urban Inner Core, City of Cape Town</span></div>
+    </div>
+  </section>
+
+  <section class="step" data-ch="kleinvlei">
+    <p class="kicker">5 · What to build · east</p>
+    <h2>Homes and workplaces at Kleinvlei</h2>
+    <p>The largest site in the model, <b>Kleinvlei</b>, is <span class="num" data-k="kv_ha"></span> of open land <span class="num" data-k="kv_rail"></span> from a rail station, <span class="num" data-k="kv_saps"></span> from the Mfuleni police station and <span class="num" data-k="kv_hungry"></span> from <span data-k="kv_hungry_name"></span>, one of the hungriest suburbs in the survey.</p>
+    <div class="build"><div class="t">Build</div><div class="d">Mixed-income and social housing around the station, with ground-floor workshops, markets and a training college, so the jobs come to the east instead of every worker going west.</div></div>
+    <div class="facts"><span>City zone</span><span data-k="kv_zone"></span><span>Constraint</span><span data-k="kv_c"></span></div>
+  </section>
+
+  <section class="step" data-ch="epping">
+    <p class="kicker">6 · What to build · centre</p>
+    <h2>Homes next to the jobs at Epping and Voëlvlei</h2>
+    <p><b>Epping Industria</b> (<span data-k="ep_ha"></span>) is <span class="num" data-k="ep_rail"></span> from a station, inside the Urban Inner Core and <span class="num" data-k="ep_hungry"></span> from <span data-k="ep_hungry_name"></span>. <b>Voëlvlei</b> (<span data-k="vv_ha"></span>) has a station on site and is <span class="num" data-k="vv_saps"></span> from Delft.</p>
+    <div class="build"><div class="t">Build</div><div class="d">Well-located affordable rental for families from Langa, Gugulethu, Nyanga and Delft, a short train ride or walk from the industrial jobs, instead of new housing on the far edge of the city.</div></div>
+  </section>
+
+  <section class="step" data-ch="walk">
+    <p class="kicker">7 · What to build · everywhere in the ten</p>
+    <h2>Safe walks to <span data-k="walk_n"></span> stations</h2>
+    <p><span data-k="near_rail"></span> of the ten police stations are within 1.5 km of a rail station. The walk to the train is where people are exposed, early in the morning and after dark.</p>
+    <div class="build"><div class="t">Build</div><div class="d">Lighting, paved and overlooked walkways, and staffed safety points on the routes to these stations, in the style of the VPUU programme in Khayelitsha. A study of that programme found <b>34% lower exposure to interpersonal violence</b> among residents of upgraded areas. A randomised trial of street lighting in New York found <b>at least 36% fewer</b> night-time outdoor serious crimes.</div></div>
+    <div class="key"><div><i style="height:18px;width:18px;border-radius:50%;border:3px solid #2A8F5F;background:rgba(42,143,95,.12)"></i><span>800 m around rail stations within 3 km of the ten police stations</span></div></div>
+  </section>
+
+  <section class="step" data-ch="limits">
+    <p class="kicker">Read it as a screen</p>
+    <h2>What this cannot tell you</h2>
+    <p>Hunger and violence moving together does not show that new housing will cut crime. The survey has about 50 interviews per suburb, so single suburbs are uncertain. The model has no ownership, zoning, services or heritage data, and its weights are judgment calls. Police circles are station points, not precinct boundaries.</p>
+    <p>Any plan for these sites should start with the people who live next to them.</p>
+    <p class="src" style="margin-top:14px"><b>Sources</b></p>
+    <ol class="refs">
+      <li><a href="https://www.saps.gov.za/services/crimestats.php" target="_blank" rel="noopener">SAPS Police Recorded Crime Statistics 2024/2025</a>, murder, top 30 stations.</li>
+      <li><a href="https://www.capetown.gov.za/general/city-survey" target="_blank" rel="noopener">City of Cape Town, 2024 Household Survey</a> (open data portal, weighted microdata; metadata Nov 2025).</li>
+      <li>City of Cape Town open data: Spatial Transformation Areas and Official Planning Suburbs.</li>
+      <li>Matzopoulos et al., <i>Urban upgrading and levels of interpersonal violence in Cape Town: the VPUU programme</i> (<a href="https://medat.samrc.ac.za/index.php/catalog/33" target="_blank" rel="noopener">SAMRC</a>).</li>
+      <li>Chalfin, Hansen, Lerner and Parker (2022), <i>Reducing crime through environmental design: a randomized experiment of street lighting in New York City</i>, Journal of Quantitative Criminology 38(1).</li>
+      <li><a href="https://groundup.news/article/train-to-mitchells-plain-finally-takes-off/" target="_blank" rel="noopener">GroundUp</a> and <a href="https://ewn.co.za/2025/05/29/crucial-link-in-cape-towns-central-rail-network-reopens" target="_blank" rel="noopener">EWN</a> on the Central Line reopening.</li>
+      <li>Model: Terrarium elevation, ESA WorldCover 2021, © OpenStreetMap contributors. <a href="index.html">Explore the full map</a>.</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var map, S, meta, lines, uic, current = null, ready = false;
+  var DESKTOP = window.matchMedia("(min-width:761px)").matches;
+  function pad(){   // keep the data clear of the story column
+    return DESKTOP ? {left: Math.round(document.getElementById("story").getBoundingClientRect().right + 24), right: 40, top: 40, bottom: 40}
+                   : {left: 20, right: 20, top: 20, bottom: Math.round(window.innerHeight * .45)};
+  }
+
+  function pct(x){ var p = x * 100; return (p < 10 ? p.toFixed(1) : Math.round(p)) + "%"; }
+  function kmf(x){ return x < 1 ? Math.round(x * 1000 / 10) * 10 + " m" : x.toFixed(1) + " km"; }
+  function site(name){ return S.sites.filter(function(s){ return s.name === name; })[0]; }
+  function msite(name){ return meta.sites.filter(function(s){ return s.name === name; })[0]; }
+  function fc(f){ return {type:"FeatureCollection", features:f}; }
+  function pt(lon, lat, p){ return {type:"Feature", properties:p || {}, geometry:{type:"Point", coordinates:[lon, lat]}}; }
+  function ring(lon, lat, m){
+    var c = [], k = Math.cos(lat * Math.PI / 180);
+    for(var i = 0; i <= 48; i++){ var a = i / 48 * 2 * Math.PI; c.push([lon + m / (111320 * k) * Math.cos(a), lat + m / 111320 * Math.sin(a)]); }
+    return {type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:[c]}};
+  }
+
+  /* ---------- numbers in the text, all from story.json / meta.json ---------- */
+  function fill(){
+    var hi = S.tiers.high, lo = S.tiers.low, d = S.saps.filter(function(s){ return s.name === "Delft"; })[0];
+    var kv = site("Kleinvlei"), ep = site("Epping Industria 1"), vv = site("Voëlvlei");
+    var cna = S.sites.filter(function(s){ return s.zone === "Critical Natural Asset"; }).map(function(s){ return s.name; });
+    var words = ["None","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"];
+    function up(n){ var s = S.saps.filter(function(x){ return x.name === n; })[0]; return Math.round((s.murders / s.prev - 1) * 100) + "%"; }
+    var V = {
+      half: (function(x){ return x >= .5 ? "More than half" : x >= .45 ? "Nearly half" : Math.round(x * 100) + "%"; })(S.murders / S.wc_murders),
+      hours: Math.round(365 * 24 / S.murders),
+      murders: S.murders.toLocaleString("en-US"), delft: d.murders, pe_up: up("Philippi East"), kf_up: up("Kraaifontein"),
+      fell: words[S.saps.filter(function(s){ return s.murders < s.prev; }).length], near_rail: words[S.saps.filter(function(s){ return s.rail_km <= 1.5; }).length],
+      city_hunger: pct(S.city.hunger), hi_hunger: pct(hi.hunger), hi_violent: pct(hi.violent), lo_violent: pct(lo.violent),
+      corr_n: S.corr.suburbs, corr: S.corr.hunger_violent.toFixed(2), min_n: S.min_n,
+      hi_jobs: hi.jobs.toFixed(2), lo_jobs: lo.jobs.toFixed(2), hi_rail: hi.rail_km.toFixed(1) + " km", lo_rail: lo.rail_km.toFixed(1) + " km", delft_rail: d.rail_km.toFixed(1) + " km",
+      opp_uic: Math.round(S.plan.opp_in_uic_km2 / S.plan.opp_km2 * 100) + "%",
+      cna_sites: cna.length === 3 ? cna[0] + ", " + cna[1] + " and " + cna[2] : cna.join(", "),
+      kv_ha: Math.round(kv.ha) + " ha", kv_rail: kmf(kv.rail_m / 1000), kv_saps: kmf(kv.saps_km), kv_hungry: kmf(kv.hungry_km), kv_hungry_name: kv.hungry, kv_zone: kv.zone, kv_c: kv.c.toFixed(2),
+      ep_ha: Math.round(ep.ha) + " ha", ep_rail: kmf(ep.rail_m / 1000), ep_hungry: kmf(ep.hungry_km), ep_hungry_name: ep.hungry,
+      vv_ha: Math.round(vv.ha) + " ha", vv_saps: kmf(vv.saps_km), walk_n: S.walk.length
+    };
+    document.querySelectorAll("[data-k]").forEach(function(el){ if(V[el.dataset.k] !== undefined) el.textContent = V[el.dataset.k]; });
+  }
+
+  /* ---------- chapters: camera + which layers are visible ---------- */
+  var ALL = ["r-combined","r-jobs","uic-fill","uic-line","rail","st","walk","saps","saps-lab","hunger","sites","site-num","site-lab"];
+  var CH = {
+    murder:   {center:[18.65,-33.97], zoom:10.2, show:["saps","saps-lab"]},
+    hunger:   {center:[18.58,-33.97], zoom:9.75, show:["hunger","saps"]},
+    jobs:     {center:[18.58,-33.97], zoom:9.75, show:["r-jobs","rail","st","hunger"]},
+    land:     {center:[18.58,-33.94], zoom:9.6, show:["r-combined","uic-fill","uic-line","sites","site-num"]},
+    kleinvlei:{site:"Kleinvlei", zoom:12.4, show:["r-combined","uic-line","rail","st","sites","site-num","site-lab","saps","saps-lab"]},
+    epping:   {center:[18.595,-33.932], zoom:11.6, show:["r-combined","uic-fill","uic-line","rail","st","sites","site-num","site-lab"]},
+    walk:     {center:[18.64,-34.0], zoom:11.0, show:["walk","rail","st","saps","saps-lab"]},
+    limits:   {center:[18.58,-33.94], zoom:9.6, show:["r-combined","uic-line","saps","sites","site-num"]}
+  };
+  function go(name){
+    if(name === current || !ready) return;
+    current = name; var c = CH[name];
+    ALL.forEach(function(id){ if(map.getLayer(id)) map.setLayoutProperty(id, "visibility", c.show.indexOf(id) >= 0 ? "visible" : "none"); });
+    var center = c.center; if(c.site){ var s = msite(c.site); center = [s.lon, s.lat]; }
+    map.flyTo({center:center, zoom:c.zoom - (DESKTOP ? 0 : .6), padding:pad(), duration:1600, essential:true});
+  }
+
+  function muteBasemap(){
+    map.getStyle().layers.forEach(function(l){
+      try{
+        var id = l.id.toLowerCase();
+        if(l.type === "background") map.setPaintProperty(l.id, "background-color", "#EAEDEA");
+        else if(l.type === "fill" && id.indexOf("water") !== -1){ map.setPaintProperty(l.id, "fill-color", "#D8E2E8"); map.setPaintProperty(l.id, "fill-opacity", .8); }
+        else if(l.type === "fill" && /landuse|landcover|park/.test(id)){ map.setPaintProperty(l.id, "fill-color", "#DCE3D6"); map.setPaintProperty(l.id, "fill-opacity", .35); }
+        else if(l.type === "fill" && id.indexOf("building") !== -1){ map.setPaintProperty(l.id, "fill-color", "#D8D6CC"); map.setPaintProperty(l.id, "fill-opacity", .3); }
+        else if(l.type === "fill-extrusion") map.setPaintProperty(l.id, "fill-extrusion-opacity", .15);
+        else if(l.type === "line" && id.indexOf("road") !== -1){ map.setPaintProperty(l.id, "line-color", "#A7A9A2"); map.setPaintProperty(l.id, "line-opacity", /motorway|trunk|primary/.test(id) && id.indexOf("case") === -1 ? .4 : .24); }
+        else if(l.type === "line" && /admin|boundary/.test(id)){ map.setPaintProperty(l.id, "line-color", "#8790A8"); map.setPaintProperty(l.id, "line-opacity", .35); }
+        else if(l.type === "symbol" && /poi|transit|subdivision/.test(id)) map.setLayoutProperty(l.id, "visibility", "none");
+        else if(l.type === "symbol"){ map.setPaintProperty(l.id, "text-color", "#33465D"); map.setPaintProperty(l.id, "text-halo-color", "#F4E9D2"); map.setPaintProperty(l.id, "text-halo-width", 1.5); }
+      }catch(e){}
+    });
+  }
+
+  function layers(){
+    muteBasemap();
+    var b = meta.bbox, coords = [[b[0],b[3]],[b[2],b[3]],[b[2],b[1]],[b[0],b[1]]];
+    var first = map.getStyle().layers.filter(function(l){ return l.type === "symbol"; })[0], before = first && first.id;
+    map.addSource("r-combined", {type:"image", url:"./data/combined.png", coordinates:coords});
+    map.addLayer({id:"r-combined", type:"raster", source:"r-combined", paint:{"raster-opacity":.9, "raster-fade-duration":0}}, before);
+    map.addSource("r-jobs", {type:"image", url:"./data/jobs.png", coordinates:coords});
+    map.addLayer({id:"r-jobs", type:"raster", source:"r-jobs", paint:{"raster-opacity":.85, "raster-fade-duration":0}}, before);
+    map.addSource("uic", {type:"geojson", data:uic});
+    map.addLayer({id:"uic-fill", type:"fill", source:"uic", paint:{"fill-color":"#0B2472", "fill-opacity":.06}}, before);
+    map.addLayer({id:"uic-line", type:"line", source:"uic", paint:{"line-color":"#0B2472", "line-width":["interpolate",["linear"],["zoom"], 9,.8, 13,2], "line-dasharray":[3,2], "line-opacity":.75}}, before);
+    map.addSource("rail", {type:"geojson", data:fc(lines.rail.map(function(l){ return {type:"Feature", properties:{}, geometry:{type:"LineString", coordinates:l}}; }))});
+    map.addLayer({id:"rail", type:"line", source:"rail", paint:{"line-color":"#33465D", "line-opacity":.7, "line-width":["interpolate",["linear"],["zoom"], 9,.8, 13,2.6]}}, before);
+    map.addSource("st", {type:"geojson", data:fc(meta.stations.map(function(s){ return pt(s[1], s[2], {name:s[0]}); }))});
+    map.addLayer({id:"st", type:"circle", source:"st", paint:{"circle-radius":["interpolate",["linear"],["zoom"], 9,1.6, 13,5], "circle-color":"#F4E9D2", "circle-stroke-color":"#33465D", "circle-stroke-width":1.5}});
+    map.addSource("walk", {type:"geojson", data:fc(S.walk.map(function(w){ return ring(w[1], w[2], 800); }))});
+    map.addLayer({id:"walk", type:"fill", source:"walk", paint:{"fill-color":"#2A8F5F", "fill-opacity":.14, "fill-outline-color":"#2A8F5F"}}, before);
+    map.addSource("hunger", {type:"geojson", data:fc(S.survey.filter(function(p){ return p.n >= S.min_n && p.hunger !== null; }).map(function(p){ return pt(p.lon, p.lat, {h:p.hunger, name:p.name}); }))});
+    map.addLayer({id:"hunger", type:"circle", source:"hunger", paint:{
+      "circle-radius":["interpolate",["linear"],["zoom"], 9,4.5, 12,9],
+      "circle-color":["interpolate",["linear"],["get","h"], 0,"#F3E3B5", .25,"#E2A72E", .5,"#8C2D1E"],
+      "circle-stroke-color":"#0F1D45", "circle-stroke-width":.8, "circle-opacity":.95}});
+    map.addSource("saps", {type:"geojson", data:fc(S.saps.map(function(s){ return pt(s.lon, s.lat, {m:s.murders, label:s.name + "\n" + s.murders}); }))});
+    map.addLayer({id:"saps", type:"circle", source:"saps", paint:{
+      "circle-radius":["interpolate",["linear"],["zoom"], 9,["*",.9,["sqrt",["get","m"]]], 13,["*",2.2,["sqrt",["get","m"]]]],
+      "circle-color":"#0F1D45", "circle-opacity":.78, "circle-stroke-color":"#F4E9D2", "circle-stroke-width":1.5}});
+    map.addLayer({id:"saps-lab", type:"symbol", source:"saps", layout:{"text-field":["get","label"], "text-font":["DIN Pro Bold","Arial Unicode MS Bold"],
+      "text-size":["interpolate",["linear"],["zoom"], 9,10, 13,13], "text-transform":"uppercase", "text-letter-spacing":.08, "text-variable-anchor":["left","right","top","bottom"], "text-radial-offset":1.3, "text-max-width":12},
+      paint:{"text-color":"#0F1D45", "text-halo-color":"#F4E9D2", "text-halo-width":1.8}});
+    map.addSource("sites", {type:"geojson", data:fc(meta.sites.map(function(s){ return pt(s.lon, s.lat, {rank:String(s.rank), name:s.name}); }))});
+    map.addLayer({id:"sites", type:"circle", source:"sites", paint:{"circle-radius":["interpolate",["linear"],["zoom"], 9,7, 13,13], "circle-color":"#2A8F5F", "circle-stroke-color":"#F4E9D2", "circle-stroke-width":2}});
+    map.addLayer({id:"site-num", type:"symbol", source:"sites", layout:{"text-field":["get","rank"], "text-font":["DIN Pro Bold","Arial Unicode MS Bold"], "text-size":["interpolate",["linear"],["zoom"], 9,9, 13,13], "text-allow-overlap":true}, paint:{"text-color":"#fff"}});
+    map.addLayer({id:"site-lab", type:"symbol", source:"sites", layout:{"text-field":["get","name"], "text-font":["DIN Pro Bold","Arial Unicode MS Bold"], "text-size":12, "text-transform":"uppercase", "text-letter-spacing":.08, "text-anchor":"top", "text-offset":[0,1.3]},
+      paint:{"text-color":"#0F1D45", "text-halo-color":"#F4E9D2", "text-halo-width":1.8}});
+    ALL.forEach(function(id){ map.setLayoutProperty(id, "visibility", "none"); });
+  }
+
+  function watch(){
+    var steps = document.querySelectorAll(".step");
+    var io = new IntersectionObserver(function(es){
+      es.forEach(function(e){ if(e.isIntersecting) go(e.target.dataset.ch); });
+    }, {rootMargin:"-45% 0px -45% 0px"});
+    steps.forEach(function(s){ io.observe(s); });
+  }
+
+  Promise.all(["story.json","meta.json","lines.json","uic.geojson"].map(function(f){ return fetch("./data/" + f).then(function(r){ return r.json(); }); }))
+  .then(function(r){
+    S = r[0]; meta = r[1]; lines = r[2]; uic = r[3]; fill();
+    return fetch("../.env", {cache:"no-store"}).then(function(x){ if(!x.ok) throw new Error(".env " + x.status); return x.text(); });
+  }).then(function(t){
+    var m = /^\s*MAPBOX_TOKEN\s*=\s*["']?([^"'\r\n]+)/m.exec(t);
+    if(!m) throw new Error("MAPBOX_TOKEN missing from .env");
+    mapboxgl.accessToken = m[1].trim();
+    map = new mapboxgl.Map({container:"map", style:"mapbox://styles/mapbox/light-v11", center:CH.murder.center, zoom:CH.murder.zoom,
+                            attributionControl:true, scrollZoom:false, dragRotate:false, pitchWithRotate:false});
+    map.addControl(new mapboxgl.NavigationControl({showCompass:false}), "bottom-right");
+    map.on("load", function(){ layers(); ready = true; go("murder"); watch(); });
+  }).catch(function(e){
+    document.getElementById("setup").hidden = false;
+    document.getElementById("setupMsg").textContent = "Serve the project root over http:// (python serve.py) so the page can read .env and its data. (" + e.message + ")";
+  });
+})();
+</script>
+</body>
+</html>
