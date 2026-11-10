@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Santa's Midnight Path</title>
+<meta name="description" content="If Santa could move as fast as he needed, his route would chase local 4 a.m. around the planet: 1,138 cities, 430,000 km, 28 hours.">
+<style>
+:root{--bg:#0b1016;--sea:#101a24;--land:#1e2b36;--edge:#2c3d4b;--ink:#e8e4da;--mute:#8a98a4;--red:#e0483c;--gold:#e8c164;--card:#0b1016f2}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.card{position:fixed;left:24px;top:24px;width:340px;background:var(--card);border:1px solid var(--edge);padding:18px 18px 16px}
+h1{font:600 22px/1.15 Georgia,serif;letter-spacing:.2px}
+.sub{color:var(--mute);margin:6px 0 14px;font-size:13px}
+.now{border-top:1px solid var(--edge);padding-top:12px}
+.city{font:600 18px Georgia,serif}
+.where{color:var(--mute);font-size:12px;margin-bottom:10px}
+dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13px}
+dt{color:var(--mute)}dd{text-align:right;font-variant-numeric:tabular-nums}
+.ctl{display:flex;gap:8px;margin-top:14px}
+button{background:none;border:1px solid var(--edge);color:var(--ink);padding:6px 12px;font:inherit;font-size:12px;cursor:pointer;border-radius:0}
+button:hover,button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+input[type=range]{width:100%;margin-top:12px;accent-color:var(--red)}
+.note{position:fixed;right:24px;bottom:20px;max-width:330px;color:var(--mute);font-size:11.5px;text-align:right}
+@media(max-width:640px){.card{left:12px;right:12px;top:auto;bottom:12px;width:auto;padding:12px}.sub,.note,dl .x{display:none}h1{font-size:18px}}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Globe showing Santa's route through 1,138 cities as local clocks reach 4 a.m. on December 25"></canvas>
+<section class="card">
+  <h1>Santa's Midnight Path</h1>
+  <p class="sub">With no speed limit, the route is set by the clock: visit each city at 4&nbsp;a.m., local time, as the night rolls west from Kiritimati. He leaves the North Pole first and flies home at the end.</p>
+  <div class="now">
+    <div class="city" id="city">-</div><div class="where" id="where">-</div>
+    <dl>
+      <dt>UTC</dt><dd id="utc">-</dd>
+      <dt>Visits so far</dt><dd id="n">-</dd>
+      <dt>Distance flown</dt><dd id="dist">-</dd>
+      <dt>Speed right now</dt><dd id="spd">-</dd>
+      <dt class="x">Average over the night</dt><dd class="x" id="avg">-</dd>
+    </dl>
+  </div>
+  <input id="t" type="range" min="0" max="1000" value="0" aria-label="Time through the night">
+  <div class="ctl">
+    <button id="play" aria-pressed="true">Pause</button>
+    <button id="view" aria-pressed="false">Flat map</button>
+  </div>
+</section>
+<p class="note">Cities over 400,000 people (Natural Earth), timezones as of Dec 2026. Households would add millions of stops; the shape of the route would not change.</p>
+<script src="d3.min.js"></script>
+<script src="topojson.min.js"></script>
+<script>
+(async()=>{
+const [land,D]=await Promise.all([fetch("land.json").then(r=>r.json()),fetch("cities.json").then(r=>r.json())]);
+const C=D.cities,H=D.hours,T0=D.t0*36e5; // UTC instant Santa leaves the pole
+const L=topojson.feature(land,land.objects.land),cv=document.getElementById("c"),g=cv.getContext("2d");
+let W,Hh,dpr,flat=false,t=0,playing=true,rot=[-175,-20],proj;
+const $=id=>document.getElementById(id),fmt=new Intl.NumberFormat("en-US");
+const seg=C.map((c,i)=>({type:"LineString",coordinates:[[C[Math.max(i-1,0)].lon,C[Math.max(i-1,0)].lat],[c.lon,c.lat]]}));
+function size(){dpr=devicePixelRatio||1;W=innerWidth;Hh=innerHeight;cv.width=W*dpr;cv.height=Hh*dpr;g.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener("resize",size);size();
+function at(h){let i=0,j=C.length-1;while(i<j){const m=(i+j+1)>>1;C[m].h<=h?i=m:j=m-1}return i}
+function pos(h){const i=at(h);if(i>=C.length-1)return{i,p:[C[i].lon,C[i].lat]};
+  const a=C[i],b=C[i+1],f=(h-a.h)/((b.h-a.h)||1);return{i,p:d3.geoInterpolate([a.lon,a.lat],[b.lon,b.lat])(Math.min(Math.max(f,0),1))}}
+const skip=k=>flat&&(k==1||k==C.length-1); // pole legs are degenerate on a flat map
+function draw(){
+  const {i,p}=pos(t*H);
+  const r=Math.min(W,Hh)*.46;
+  if(flat){proj=d3.geoEquirectangular().fitExtent([[W>640?390:10,Hh*.12],[W-16,Hh*.88]],{type:"Sphere"})}
+  else{const cur=proj&&proj.rotate()||rot;const tg=[-p[0],-Math.max(-30,Math.min(30,p[1]*.6))]; // keep the pole off-centre
+    const d=((tg[0]-cur[0]+540)%360)-180;rot=[cur[0]+d*.08,cur[1]+(tg[1]-cur[1])*.08];
+    proj=d3.geoOrthographic().rotate(rot).scale(r).translate([W/2+(W>640?120:0),Hh/2]).clipAngle(90)}
+  const path=d3.geoPath(proj,g);
+  g.clearRect(0,0,W,Hh);
+  g.beginPath();path({type:"Sphere"});g.fillStyle="#101a24";g.fill();g.strokeStyle="#2c3d4b";g.stroke();
+  g.beginPath();path(L);g.fillStyle="#1e2b36";g.fill();
+  // trail: whole route faint, recent stretch bright
+  g.lineWidth=flat?.8:.5;g.strokeStyle=flat?"rgba(255,130,90,.5)":"rgba(224,72,60,.2)";g.beginPath();
+  for(let k=1;k<=i;k++)if(!skip(k))path(seg[k]);g.stroke();
+  // comet tail: the last 60 legs fade out with age and thin toward the end
+  const TAIL=40;g.lineCap="round";
+  for(let k=Math.max(1,flat?i+1:i-TAIL);k<=i;k++){const a=1-(i-k)/TAIL;
+    g.lineWidth=.5+1.9*a;g.strokeStyle=`rgba(255,${90+a*60|0},${70+a*30|0},${.12+.88*a*a})`;if(skip(k))continue;g.beginPath();path(seg[k]);g.stroke()}
+  // cities: visited = gold dot, pending = grey
+  for(let k=0;k<C.length;k++){const q=proj([C[k].lon,C[k].lat]);if(!q)continue;
+    if(!flat&&d3.geoDistance([C[k].lon,C[k].lat],[-rot[0],-rot[1]])>Math.PI/2)continue;
+    const v=k<=i,s=Math.max(1.4,Math.sqrt(C[k].pop)/2600);
+    g.fillStyle=v?"#e8c164":"#5b6a76";g.globalAlpha=v?.9:.5;g.beginPath();g.arc(q[0],q[1],s,0,7);g.fill()}
+  g.globalAlpha=1;
+  const q=proj(p);if(q){g.strokeStyle="#e8e4da";g.lineWidth=1.5;g.beginPath();g.arc(q[0],q[1],7,0,7);g.moveTo(q[0]-12,q[1]);g.lineTo(q[0]-4,q[1]);g.moveTo(q[0]+4,q[1]);g.lineTo(q[0]+12,q[1]);g.moveTo(q[0],q[1]-12);g.lineTo(q[0],q[1]-4);g.moveTo(q[0],q[1]+4);g.lineTo(q[0],q[1]+12);g.stroke()}
+  // card
+  const c=C[i],pv=C[Math.max(i-1,0)],dt=(c.h-pv.h)||1e-9;
+  const sp=i?(c.d-pv.d)/(dt*3600):0;
+  $("city").textContent=c.n;$("where").textContent=c.pop?c.c+" · "+fmt.format(c.pop)+" people":"Home";
+  $("utc").textContent=new Date(T0+t*H*36e5).toISOString().slice(5,16).replace("T"," ");
+  $("n").textContent=fmt.format(Math.min(i,C.length-2))+" / "+fmt.format(C.length-2);
+  $("dist").textContent=fmt.format(Math.round(c.d))+" km";
+  $("spd").textContent=sp>=1?fmt.format(Math.round(sp))+" km/s":"<1 km/s";
+  $("avg").textContent=(D.km/H/3600).toFixed(1)+" km/s";
+}
+window.cap=(tt,fl)=>{playing=false;t=tt;flat=fl;draw()}; // frame-by-frame export hook (render.py)
+let last=performance.now();
+(function loop(n){const dt=n-last;last=n;
+  if(playing){t+=dt/60000;if(t>=1){t=1;playing=false;$("play").textContent="Replay";$("play").setAttribute("aria-pressed","false")}$("t").value=t*1000}
+  draw();requestAnimationFrame(loop)})(last);
+$("t").oninput=e=>{t=e.target.value/1000};
+$("play").onclick=()=>{if(t>=1)t=0;playing=!playing;$("play").textContent=playing?"Pause":"Play";$("play").setAttribute("aria-pressed",playing)};
+$("view").onclick=e=>{flat=!flat;e.target.setAttribute("aria-pressed",flat);e.target.textContent=flat?"Globe":"Flat map"};
+})();
+</script>
+</body>
+</html>
