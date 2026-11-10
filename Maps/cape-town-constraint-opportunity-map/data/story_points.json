@@ -1,0 +1,653 @@
+{
+ "note": "Curated 2026-11-09. survey_points: survey suburb -> [lon,lat] (official-suburb centroid, or a Nominatim result checked by name; null = could not be placed). saps_osm: SAPS station buildings found in OpenStreetMap; the other top-10 stations are placed at their official-suburb centroid by build_story.py.",
+ "survey_points": {
+  "Athlone": [
+   18.50487,
+   -33.9664
+  ],
+  "Atlantis": [
+   18.47546,
+   -33.59283
+  ],
+  "Beacon Valley": [
+   18.62715,
+   -34.03984
+  ],
+  "Belhar": [
+   18.63329,
+   -33.94517
+  ],
+  "Bellville": [
+   18.64669,
+   -33.92066
+  ],
+  "Bellville Park": [
+   18.67556,
+   -33.90041
+  ],
+  "Bellville South": [
+   18.64064,
+   -33.9162
+  ],
+  "Bergvliet/Meadowridge": [
+   18.45362,
+   -34.04371
+  ],
+  "Bishop Lavis": [
+   18.58191,
+   -33.94771
+  ],
+  "Bishopscourt/Constantia": [
+   18.43173,
+   -34.02186
+  ],
+  "Blackheath": [
+   18.6956,
+   -33.96568
+  ],
+  "Bloekombos": [
+   18.74838,
+   -33.84359
+  ],
+  "Bloubergstrand/Table View": [
+   18.49371,
+   -33.82455
+  ],
+  "Blue Downs": [
+   18.68729,
+   -33.98066
+  ],
+  "Bonteheuwel": [
+   18.55319,
+   -33.95068
+  ],
+  "Bothasig": [
+   18.53992,
+   -33.86053
+  ],
+  "Brackenfell": [
+   18.70386,
+   -33.88719
+  ],
+  "Brooklyn/Rugby": [
+   18.48463,
+   -33.90521
+  ],
+  "Browns Farms/Samora Machel": [
+   18.5847,
+   -34.02119
+  ],
+  "Camps Bay/Clifton": [
+   18.38058,
+   -33.95295
+  ],
+  "Cape Town CBD": [
+   18.42143,
+   -33.92144
+  ],
+  "Cape Town Farms": null,
+  "Capri": null,
+  "Capricorn/Muizenberg": [
+   18.4788,
+   -34.09397
+  ],
+  "Claremont/Kenilworth": [
+   18.47399,
+   -33.98872
+  ],
+  "Clovelly": [
+   18.42975,
+   -34.11993
+  ],
+  "Coniston Park/Sheraton Park": null,
+  "Crossroads/New Crossroads/Nyanga": [
+   18.58971,
+   -33.99247
+  ],
+  "Da Gama Park": [
+   18.40298,
+   -34.1561
+  ],
+  "De Waterkant/Green Point/Sea Point": [
+   18.40008,
+   -33.91154
+  ],
+  "Delft": [
+   18.63358,
+   -33.97912
+  ],
+  "Delft Northeast": [
+   18.63484,
+   -33.98452
+  ],
+  "Delft South": [
+   18.63481,
+   -33.99163
+  ],
+  "Diep River/Plumstead": [
+   18.47139,
+   -34.02559
+  ],
+  "Doornbach": null,
+  "Dreyersdal": [
+   18.45358,
+   -34.05575
+  ],
+  "Dunoon": [
+   18.5411,
+   -33.81727
+  ],
+  "Durbanville": [
+   18.65245,
+   -33.83181
+  ],
+  "Eastridge": [
+   18.63061,
+   -34.05039
+  ],
+  "Edgemead": [
+   18.54467,
+   -33.87368
+  ],
+  "Eersterivier": [
+   18.72375,
+   -34.00947
+  ],
+  "Elsies River": [
+   18.57062,
+   -33.92597
+  ],
+  "Endlovini/Enkanini": [
+   18.68276,
+   -34.06272
+  ],
+  "Eversdal": [
+   18.65177,
+   -33.85995
+  ],
+  "Eyethu/Khaya": [
+   18.6648,
+   -34.03575
+  ],
+  "Fairways": [
+   18.4936,
+   -34.02142
+  ],
+  "Firgrove": [
+   18.78725,
+   -34.05547
+  ],
+  "Firgrove Rural": [
+   18.79577,
+   -34.07566
+  ],
+  "Fisantekraal": [
+   18.71623,
+   -33.78362
+  ],
+  "Fish Hoek": [
+   18.41794,
+   -34.13234
+  ],
+  "Freedom Park Airport": null,
+  "Gardens": [
+   18.40902,
+   -33.93544
+  ],
+  "Glencairn": [
+   18.41877,
+   -34.15871
+  ],
+  "Goodwood": [
+   18.54956,
+   -33.90426
+  ],
+  "Gordons Bay": [
+   18.86267,
+   -34.15363
+  ],
+  "Grassy Park": [
+   18.49776,
+   -34.0518
+  ],
+  "Gugulethu": [
+   18.56867,
+   -33.9829
+  ],
+  "Hanover Park": [
+   18.53029,
+   -33.99533
+  ],
+  "Harare": [
+   18.67356,
+   -34.05768
+  ],
+  "Hazendal/Silvertown": [
+   18.51778,
+   -33.95998
+  ],
+  "Heathfield/Southfield": [
+   18.47857,
+   -34.04042
+  ],
+  "Heideveld": [
+   18.55449,
+   -33.96544
+  ],
+  "Hout Bay": [
+   18.35444,
+   -34.02861
+  ],
+  "Ilitha Park": [
+   18.66269,
+   -34.04912
+  ],
+  "Imizamo Yethu": [
+   18.36192,
+   -34.02881
+  ],
+  "Joe Slovo Park": [
+   18.51076,
+   -33.8733
+  ],
+  "Kalk Bay/St James": [
+   18.44787,
+   -34.12488
+  ],
+  "Kalkfontein/Highbury/Sarepta": [
+   18.6708,
+   -33.94021
+  ],
+  "Kenridge/Welgemoed": [
+   18.62209,
+   -33.86763
+  ],
+  "Kensington": [
+   18.50606,
+   -33.9112
+  ],
+  "Kirstenhof": [
+   18.45193,
+   -34.07245
+  ],
+  "Klipheuwel": [
+   18.70098,
+   -33.69788
+  ],
+  "Knole Park": [
+   18.52585,
+   -34.02505
+  ],
+  "Kommetjie/Scarborough": [
+   18.34425,
+   -34.14734
+  ],
+  "Kosovo": null,
+  "Kraaifontein": [
+   18.70653,
+   -33.81649
+  ],
+  "Kraaifontein East": [
+   18.73935,
+   -33.84331
+  ],
+  "Kuils River": [
+   18.69382,
+   -33.94631
+  ],
+  "Kuils River SH": [
+   18.67055,
+   -33.96043
+  ],
+  "Kuyasa": [
+   18.6887,
+   -34.0603
+  ],
+  "Lakeside/Marina da Gama/Westlake": [
+   18.44645,
+   -34.08336
+  ],
+  "Langa": [
+   18.53059,
+   -33.94607
+  ],
+  "Langeberg": [
+   18.69169,
+   -33.83985
+  ],
+  "Lansdowne": [
+   18.50242,
+   -33.99296
+  ],
+  "Lavender Hill": [
+   18.48791,
+   -34.07034
+  ],
+  "Lentegeur": [
+   18.61536,
+   -34.02887
+  ],
+  "Llandudno": [
+   18.34162,
+   -34.00967
+  ],
+  "Lotus River": [
+   18.51323,
+   -34.03457
+  ],
+  "Lwandle": [
+   18.86437,
+   -34.12059
+  ],
+  "Macassar": [
+   18.74658,
+   -34.0556
+  ],
+  "Maitland": [
+   18.50002,
+   -33.92274
+  ],
+  "Maitland Garden Village/Ndabeni": [
+   18.48461,
+   -33.93391
+  ],
+  "Makaya/Town 2": [
+   18.68355,
+   -34.04865
+  ],
+  "Makhaza": [
+   18.70234,
+   -34.04674
+  ],
+  "Mamre": [
+   18.4738,
+   -33.51401
+  ],
+  "Mandalay": [
+   18.62605,
+   -34.014
+  ],
+  "Manenberg": [
+   18.55458,
+   -33.98569
+  ],
+  "Masiphumelele": null,
+  "Melkbosstrand": [
+   18.44884,
+   -33.72179
+  ],
+  "Mfuleni": [
+   18.67739,
+   -34.00142
+  ],
+  "Milnerton": [
+   18.50665,
+   -33.85431
+  ],
+  "Montana/Montevideo": [
+   18.57266,
+   -33.96153
+  ],
+  "Monte Vista": [
+   18.55548,
+   -33.87939
+  ],
+  "Morning Star AH": [
+   18.6569,
+   -33.82748
+  ],
+  "Mowbray/Observatory": [
+   18.47938,
+   -33.94328
+  ],
+  "Ndabeni Communal Trust": null,
+  "Newlands": [
+   18.45421,
+   -33.97685
+  ],
+  "Nomzamo": [
+   18.86041,
+   -34.11395
+  ],
+  "Noordhoek": [
+   18.38168,
+   -34.10039
+  ],
+  "Ocean View": [
+   18.35343,
+   -34.14943
+  ],
+  "Oranjezicht": [
+   18.41376,
+   -33.94077
+  ],
+  "Ottery": [
+   18.50246,
+   -34.01497
+  ],
+  "Panorama/Welgelegen": [
+   18.56922,
+   -33.87383
+  ],
+  "Parklands/Sunningdale": [
+   18.49903,
+   -33.80421
+  ],
+  "Parkwood": [
+   18.49461,
+   -34.03462
+  ],
+  "Parow": [
+   18.58444,
+   -33.90792
+  ],
+  "Parow Valley": [
+   18.59279,
+   -33.91324
+  ],
+  "Pelikan Park": [
+   18.53198,
+   -34.07156
+  ],
+  "Pella": [
+   18.52145,
+   -33.53858
+  ],
+  "Philadelphia": [
+   18.58182,
+   -33.66598
+  ],
+  "Philippi East": [
+   18.60687,
+   -34.01041
+  ],
+  "Philippi Small Holdings": null,
+  "Phoenix": [
+   18.50699,
+   -33.87386
+  ],
+  "Pinelands": [
+   18.50821,
+   -33.93548
+  ],
+  "Plattekloof": [
+   18.58352,
+   -33.87545
+  ],
+  "Portland/Rocklands/Westridge": [
+   18.62544,
+   -34.05728
+  ],
+  "Primrose Park/ Surrey Estate": [
+   18.54355,
+   -33.97491
+  ],
+  "Red Hill": [
+   18.41899,
+   -34.18896
+  ],
+  "Retreat": [
+   18.47365,
+   -34.05934
+  ],
+  "Richwood": [
+   18.54352,
+   -33.83257
+  ],
+  "Rondebosch/Rosebank": [
+   18.47768,
+   -33.96318
+  ],
+  "Ruyterwacht": [
+   18.55633,
+   -33.92022
+  ],
+  "Salt River/Woodstock": [
+   18.45798,
+   -33.9284
+  ],
+  "Schotschekloof": [
+   18.41215,
+   -33.91989
+  ],
+  "Scottsdene": [
+   18.72509,
+   -33.86944
+  ],
+  "Silver Town": [
+   18.52483,
+   -33.96269
+  ],
+  "Simons Town": [
+   18.42077,
+   -34.18631
+  ],
+  "Sir Lowry's Pass": [
+   18.91245,
+   -34.12017
+  ],
+  "Site B: Nonqubela": [
+   18.66623,
+   -34.02303
+  ],
+  "Site B: Victoria Mxenge": [
+   18.65699,
+   -34.02444
+  ],
+  "Site C": [
+   18.64577,
+   -34.01157
+  ],
+  "Somerset West": [
+   18.85642,
+   -34.08625
+  ],
+  "Somerset West Non Urban": null,
+  "Steenberg": [
+   18.4711,
+   -34.07259
+  ],
+  "Strand": [
+   18.83923,
+   -34.11648
+  ],
+  "Strandfontein": [
+   18.57631,
+   -34.07405
+  ],
+  "Summer Greens": [
+   18.5267,
+   -33.8818
+  ],
+  "Tafelsig": [
+   18.63724,
+   -34.06063
+  ],
+  "Tamboerskloof": [
+   18.40331,
+   -33.92898
+  ],
+  "Thornton": [
+   18.53172,
+   -33.92396
+  ],
+  "Tokai/Steenberg Estate": [
+   18.43249,
+   -34.06829
+  ],
+  "Valhalla Park": [
+   18.5716,
+   -33.95345
+  ],
+  "Vredehoek": [
+   18.42513,
+   -33.93929
+  ],
+  "Vrygrond": [
+   18.48742,
+   -34.08412
+  ],
+  "Wallacedene": [
+   18.73872,
+   -33.85621
+  ],
+  "Wesbank": [
+   18.65772,
+   -33.96792
+  ],
+  "Winnie Madikizela - Delft": null,
+  "Witsand": [
+   18.50566,
+   -33.5878
+  ],
+  "Wolverivier": null,
+  "Woodlands": [
+   18.59675,
+   -34.03541
+  ],
+  "Wynberg": [
+   18.4673,
+   -34.00622
+  ],
+  "Zeekoei Vlei": [
+   18.50703,
+   -34.05698
+  ],
+  "Zonnebloem": [
+   18.43276,
+   -33.93244
+  ]
+ },
+ "saps_osm": {
+  "Delft": [
+   18.64185,
+   -33.97492
+  ],
+  "Philippi East": [
+   18.60688,
+   -34.01042
+  ],
+  "Kraaifontein": [
+   18.7271,
+   -33.85696
+  ],
+  "Khayelitsha": [
+   18.66582,
+   -34.0243
+  ],
+  "Harare": [
+   18.66939,
+   -34.05182
+  ],
+  "Samora Machel": [
+   18.57283,
+   -34.01752
+  ]
+ },
+ "saps_area": {
+  "Nyanga": "NYANGA",
+  "Mfuleni": "MFULENI",
+  "Gugulethu": "GUGULETU",
+  "Mitchells Plain": "MITCHELLS PLAIN CBD"
+ }
+}

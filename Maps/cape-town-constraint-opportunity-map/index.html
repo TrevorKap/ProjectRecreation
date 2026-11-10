@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cape Town Constraint and Opportunity Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<style>
+  :root{
+    --bg:#F4E9D2; --panel:#EBDDC0; --ink:#0F1D45; --ink-soft:#4A5677; --ink-faint:#8790A8;
+    --panel-border:rgba(15,29,69,0.13); --shadow:0 18px 40px -20px rgba(15,29,69,0.4);
+    /* three feature colours (muted flag red / green / gold), same values as build_map.py */
+    --red:#B23A2C; --green:#2A8F5F; --gold:#E2A72E;
+    --nd:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='36' viewBox='0 0 48 36'%3E%3Crect width='48' height='36' fill='%230B2472'/%3E%3Cpolygon points='24,3 45,18 24,33 3,18' fill='%23FFB81C' stroke='%23000' stroke-width='2'/%3E%3Cpolygon points='24,10 35,18 24,26 13,18' fill='%23DE3831' stroke='%23000' stroke-width='2'/%3E%3Cpolygon points='24,15 28,18 24,21 20,18' fill='%23007749'/%3E%3Cpath d='M0 0h9L0 9zM48 0h-9l9 9zM0 36h9L0 27zM48 36h-9l9-9z' fill='%23007749' stroke='%23000' stroke-width='1.5'/%3E%3Cpath d='M0 0h48M0 36h48' stroke='%23000' stroke-width='4'/%3E%3C/svg%3E");   /* Ndebele-style band, flag colours on blue */
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;}
+  body{background:var(--bg);color:var(--ink);font-family:"Figtree",ui-sans-serif,system-ui,sans-serif;font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;}
+  a{color:inherit;}
+  #map{position:fixed;inset:0;width:100%;height:100dvh;}
+  .mapboxgl-ctrl-logo{filter:invert(0.15) opacity(0.55);}
+  .mapboxgl-ctrl-attrib{font-size:10px;}
+
+  .setup-banner{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(244,233,210,0.97);padding:32px;text-align:center;}
+  .setup-banner[hidden]{display:none;}
+  .setup-banner .box{max-width:480px;}
+  .setup-banner h3{font-family:"Bricolage Grotesque";font-size:18px;margin:0 0 10px;}
+  .setup-banner p{font-size:13px;color:var(--ink-soft);margin:0 0 8px;}
+  .setup-banner code{background:rgba(15,29,69,0.08);padding:2px 6px;border-radius:5px;font-family:"IBM Plex Mono";font-size:12px;color:var(--red);}
+
+  .chip{position:fixed;background:rgba(235,221,192,0.93);backdrop-filter:blur(6px);border:1px solid var(--panel-border);border-radius:12px;padding:12px 14px;box-shadow:0 14px 30px -18px rgba(15,29,69,0.4);z-index:5;}
+  .chip-title{top:14px;left:14px;max-width:250px;}
+  .chip-title .name{font-family:"Bricolage Grotesque";font-weight:700;font-size:14.5px;letter-spacing:0.01em;}
+  .chip-title .sub{font-family:"IBM Plex Mono";font-size:10px;color:var(--ink-faint);letter-spacing:0.06em;text-transform:uppercase;margin-top:3px;}
+  .chip-legend{left:14px;bottom:26px;width:236px;}
+  .sw{display:grid;grid-template-columns:16px 1fr;gap:9px;align-items:start;font-size:12px;line-height:1.3;color:var(--ink-soft);margin:0 0 7px;}
+  .sw i{width:16px;height:12px;border-radius:2px;margin-top:2px;}
+  .sw b{color:var(--ink);font-weight:600;}
+  .hint{margin-top:8px;font-size:11px;color:var(--ink-soft);line-height:1.4;}
+  .modes{display:flex;gap:0;margin:0 0 11px;border:1px solid var(--panel-border);border-radius:8px;overflow:hidden;}
+  .modes button{flex:1;font:500 10.5px "IBM Plex Mono",monospace;letter-spacing:0.04em;padding:6px 4px;border:0;background:rgba(244,233,210,0.6);color:var(--ink-soft);cursor:pointer;}
+  .modes button+button{border-left:1px solid var(--panel-border);}
+  .modes button[aria-pressed="true"]{background:var(--ink);color:var(--bg);}
+
+  .panel{position:fixed;top:14px;right:14px;z-index:6;width:340px;max-height:calc(100dvh - 130px);overflow-y:auto;background:rgba(235,221,192,0.96);backdrop-filter:blur(6px);border:1px solid var(--panel-border);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow);}
+  @media (max-width:760px){.panel{width:calc(100vw - 28px);max-height:58dvh;} .chip-legend{width:200px;bottom:34px;}}
+  .panel::before{content:"";display:block;height:14px;margin:-16px -18px 12px;background:var(--nd) repeat-x 0 0/auto 14px;border-radius:15px 15px 0 0;}
+  .panel-head{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px;font:700 15px "Bricolage Grotesque",sans-serif;}
+  .panel-head button{font:500 10.5px "IBM Plex Mono",monospace;padding:4px 9px;border:1px solid var(--panel-border);border-radius:7px;background:rgba(244,233,210,0.7);color:var(--ink-soft);cursor:pointer;}
+  .panel.closed .panel-head{margin:0;} .panel.closed .panel-body{display:none;}
+  .block{padding:4px 0 14px;}
+  .block h3{font-family:"IBM Plex Mono";font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 10px;font-weight:500;}
+  .block h3.sub2{margin-top:10px;}
+  .verdict{font-family:"Bricolage Grotesque",serif;font-size:1.15rem;font-weight:700;line-height:1.2;margin:0 0 2px;}
+  .verdict-sub{font-family:"IBM Plex Mono";font-size:11px;color:var(--ink-soft);margin:0 0 10px;}
+  .row{display:grid;grid-template-columns:98px 1fr 34px;align-items:center;gap:8px;font-family:"IBM Plex Mono";font-size:11px;padding:2.5px 0;white-space:nowrap;}
+  .row .bar{height:9px;border-radius:2px;background:rgba(15,29,69,0.08);position:relative;overflow:hidden;}
+  .row .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;}
+  .row .val{text-align:right;color:var(--ink-soft);}
+  .budget{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-family:"IBM Plex Mono";font-size:11px;align-items:center;}
+  .budget .stack{grid-column:1/-1;display:flex;height:12px;border-radius:3px;overflow:hidden;background:rgba(15,29,69,0.08);margin-bottom:4px;}
+  .budget .stack i{display:block;height:100%;}
+  .budget span.k{display:flex;align-items:center;gap:7px;color:var(--ink-soft);} .budget span.k i{width:9px;height:9px;border-radius:2px;display:inline-block;}
+  .budget span.v{text-align:right;color:var(--ink);}
+  .site{display:grid;grid-template-columns:22px 1fr;gap:8px;width:100%;text-align:left;background:none;border:0;padding:5px 0;cursor:pointer;color:var(--ink);border-top:1px solid var(--panel-border);}
+  .site:first-of-type{border-top:0;}
+  .site .n{width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;font:600 11px "IBM Plex Mono";display:flex;align-items:center;justify-content:center;margin-top:1px;}
+  .site .t{font-size:13px;font-weight:600;line-height:1.2;} .site:hover .t{color:var(--green);}
+  .site .d{font-family:"IBM Plex Mono";font-size:10.5px;color:var(--ink-soft);line-height:1.35;}
+  .hood{grid-template-columns:104px 1fr 76px;cursor:pointer;background:none;border:0;width:100%;text-align:left;color:var(--ink);padding:3px 0;}
+  .hood:hover span:first-child{color:var(--red);}
+  .hood .bars{display:grid;gap:2px;} .hood .bars .bar{height:5px;}
+  .hood .val{font-size:10px;}
+  .story-link{display:block;text-align:center;text-decoration:none;background:#1F6E49 !important;border-color:#1F6E49 !important;color:#fff !important;margin-bottom:6px;}
+  .method-btn{width:100%;margin-top:4px;font:600 12px "IBM Plex Mono",monospace;letter-spacing:0.04em;padding:9px;border:1px solid var(--ink);border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer;}
+
+  dialog#method{width:min(860px,92vw);max-height:86dvh;overflow:auto;border:1px solid var(--panel-border);border-radius:16px;background:var(--panel);color:var(--ink);padding:0 22px 20px;box-shadow:0 30px 80px -20px rgba(15,29,69,0.6);}
+  dialog#method::backdrop{background:rgba(15,29,69,0.5);}
+  dialog#method::before{content:"";display:block;height:18px;margin:0 -22px 14px;background:var(--nd) repeat-x 0 0/auto 18px;}
+  dialog#method form{position:sticky;top:0;text-align:right;height:0;} dialog#method form button{position:relative;top:-6px;font:500 11px "IBM Plex Mono",monospace;padding:5px 10px;border:1px solid var(--panel-border);border-radius:7px;background:var(--bg);color:var(--ink);cursor:pointer;}
+  .note-label{font-family:"IBM Plex Mono";font-size:0.7rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 8px;}
+  .note p{margin:0 0 10px;font-size:0.9rem;color:var(--ink-soft);line-height:1.62;}
+  .note p:last-child{margin-bottom:0;}
+  .note a{color:var(--red);text-decoration:underline;text-decoration-color:var(--panel-border);text-underline-offset:3px;}
+  .note code{font-family:"IBM Plex Mono";font-size:0.82em;background:rgba(15,29,69,0.07);padding:1px 5px;border-radius:4px;}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="setup-banner" id="setupBanner" hidden>
+        <div class="box">
+          <h3>Add a Mapbox token to see the map</h3>
+          <p>This page reads a token from <code>.env</code> in the project root. Put <code>MAPBOX_TOKEN=pk.…</code> in that file and reload over <code>http://</code> (<code>python serve.py</code>).</p>
+          <p id="setupDetail" style="color:var(--red)"></p>
+        </div>
+      </div>
+<div class="chip chip-title">
+        <div class="name">CONSTRAINT &amp; OPPORTUNITY</div>
+        <div class="sub">City of Cape Town · ~46 × 56 m cells</div>
+      </div>
+<div class="chip chip-legend">
+        <div class="modes" role="group" aria-label="Layer">
+          <button data-mode="combined" aria-pressed="true">Both</button>
+          <button data-mode="constraints" aria-pressed="false">Constraints</button>
+          <button data-mode="opportunities" aria-pressed="false">Opportunity</button>
+        </div>
+        <div class="sw"><i style="background:var(--red)"></i><span><b>Constraint</b> · darker = more binding</span></div>
+        <div class="sw"><i style="background:var(--green)"></i><span><b>Opportunity site</b> · open land near transit and jobs</span></div>
+        <div class="sw"><i style="background:var(--gold)"></i><span><b>Contested</b> · good site, real constraint</span></div>
+        <div class="hint">A screening model, not a zoning or cadastral layer.</div>
+      </div>
+<aside class="panel" id="panel">
+  <div class="panel-head"><span>Explore Cape Town</span><button id="panelToggle" aria-expanded="true">Hide</button></div>
+  <div class="panel-body">
+    <div class="block">
+        <h3>Under the cursor</h3>
+        <div id="probe"><p class="verdict-sub">Hover or tap the map.</p></div>
+      </div>
+      <div class="block">
+        <h3>Land budget</h3>
+        <div class="budget" id="budget"></div>
+      </div>
+      <div class="block">
+        <h3>Top opportunity sites</h3>
+        <div id="sites"></div>
+      </div>
+      <div class="block">
+        <h3>Landmark check</h3>
+        <div id="hoods"></div>
+      </div>
+    <a class="method-btn story-link" href="story.html">Story: what to build, and where</a>
+    <button class="method-btn" id="methodBtn">Method &amp; limits</button>
+  </div>
+</aside>
+<dialog id="method">
+  <form method="dialog"><button>Close</button></form>
+  <div class="note">
+    <p class="note-label">Method &amp; sources</p>
+    <p>Each cell in the City of Cape Town's mainland gets six constraint factors and three opportunity factors, each scaled 0 to 1. <strong>Constraint</strong> combines them so that any one severe limit binds and several accumulate: <code>1 − ∏(1 − capᵢ·factorᵢ)</code>. The factors and caps are <strong>protected land</strong> (nature reserves and national park from OpenStreetMap, cap 1.0; umbrella designations such as the Cape Floral Region heritage site and the biosphere reserve are left out, as are marine zones), <strong>steep slope</strong> (10% grade scores 0, 25% and steeper scores 1, cap 0.9), <strong>flood and water table</strong> (proximity to rivers, wetlands and open water, falling to 0 at 250 m, plus a damped local-depression term, cap 0.8), <strong>coastal exposure</strong> (land below 5 m within 3.5 km of the sea, plus a 150 m shoreline setback, cap 0.7), <strong>fire interface</strong> (share of tree and shrub cover within about 400 m, counted only near built-up land, cap 0.55) and <strong>airport noise</strong> (distance to the runways, full within 400 m and gone by 2.4 km, cap 0.6).</p>
+    <p><strong>Opportunity</strong> is land availability times location. Availability comes from ESA WorldCover 10 m classes (bare 0.95, grass 0.8, shrub 0.55, cropland 0.5, trees 0.2, built-up 0), applied only inside the urban matrix (built-up share within about 600 m ramping from 10% to 40%) and zeroed where OpenStreetMap shows land that is spoken for: parks, pitches, golf courses, schools, hospitals, cemeteries, places of worship, military land, airfield, rail land, reservoirs, landfill and quarries. Mapped brownfield and construction sites count at 0.9. Location is 55% transit (rail stations within 1.2 km, MyCiTi stops within 600 m at 0.8 weight) and 45% jobs (density of commercial, retail and industrial land within about 1.4 km). Scores are stretched to the 96th percentile, cells at 0.28 or higher count as opportunity, and only blobs at least about 3 ha and 150 m across are kept, which drops rail and road verges. A cell is <em>constrained</em> above 0.40 and <em>contested</em> when it is both.</p>
+    <p>Limits: this is a screening exercise, not planning advice. It has no cadastre, ownership, zoning, bulk infrastructure or heritage overlay, so "open land" may be private, planned or already allocated. Informal settlements read as built-up, so densification there is not captured, and cropland such as the Philippi Horticultural Area is partly scored as available even though it is contested for good reasons. Distances are straight-line, not walking routes. MyCiTi stops come from OpenStreetMap route relations and rail stations from OpenStreetMap, and neither checks whether a line is running today. Elevation is a roughly 30 m global model with vertical noise, so slope and low-spot terms are coarse. The fire and airport terms are proxies, not hazard or noise contours. The weights and caps are judgment calls, not fitted to observed flooding, fires or development outcomes. The landmark table is a sanity check: the build script fails if the mountain does not outrank the CBD or the airport does not carry the strongest airport-noise score.</p>
+    <p>Sources: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen terrain tiles (Terrarium)</a> · <a href="https://esa-worldcover.org" target="_blank" rel="noopener">ESA WorldCover 2021 v200</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> via Overpass · basemap and rendering by <a href="https://www.mapbox.com" target="_blank" rel="noopener">Mapbox GL JS</a>. Data pulled 2026-09-20; rebuild with <code>python build_map.py</code>.</p>
+  </div>
+</dialog>
+
+<script>
+(function(){
+  "use strict";
+
+  var CLS = ["Neutral ground", "Constrained", "Opportunity site", "Contested"];
+  var CLSC = ["#8790A8", "#B23A2C", "#2A8F5F", "#E2A72E"];
+  var CF = {c_prot:"Protected land", c_slope:"Steep slope", c_flood:"Flood / water", c_coast:"Coast / low", c_fire:"Fire interface", c_air:"Airport noise"};
+  var OF = {o_transit:"Transit access", o_jobs:"Jobs nearby", o_land:"Open land"};
+  var map, meta, grid, lines;
+  var panel = document.getElementById("panel"), toggle = document.getElementById("panelToggle"), dlg = document.getElementById("method");
+  function setOpen(o){ panel.classList.toggle("closed", !o); toggle.textContent = o ? "Hide" : "Show"; toggle.setAttribute("aria-expanded", o); }
+  toggle.onclick = function(){ setOpen(panel.classList.contains("closed")); };
+  setOpen(window.innerWidth > 760);
+  document.getElementById("methodBtn").onclick = function(){ dlg.showModal(); };
+  dlg.addEventListener("click", function(e){ if(e.target === dlg) dlg.close(); });
+  function fitRight(){ return window.innerWidth > 760 && !panel.classList.contains("closed") ? 380 : 24; }     // keep the floating panel off the map's focus
+  function fly(c, z){ map.flyTo({center:c, zoom:z, duration:900, padding:{right: fitRight() - 24}}); }
+
+  function showSetupBanner(msg){ document.getElementById("setupBanner").hidden = false; document.getElementById("setupDetail").textContent = msg || ""; }
+  function b64(s, Type){
+    var bin = atob(s), u = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return Type === Int16Array ? new Int16Array(u.buffer) : u;
+  }
+  function pct(n, d){ var p = n / d * 100; return p < 10 ? p.toFixed(1) + "%" : Math.round(p) + "%"; }
+  function fmtM(m){ return m >= 1000 ? (m/1000).toFixed(1) + " km" : (m === 0 ? "at the stop" : m + " m"); }
+
+  /* ---------- side panel ---------- */
+  function bar(v, color){ return '<span class="bar"><i style="width:' + v + "%;background:" + color + '"></i></span>'; }
+  function buildPanel(){
+    var b = meta.budget, other = b.land_km2 - b.constraint - b.contested - b.opportunity;
+    var parts = [["Constrained", b.constraint, CLSC[1]], ["Contested", b.contested, CLSC[3]], ["Opportunity", b.opportunity, CLSC[2]], ["Everything else", other, "#C9CDCB"]];
+    document.getElementById("budget").innerHTML = '<div class="stack">' + parts.map(function(p){ return '<i style="width:' + Math.max(p[1] / b.land_km2 * 100, p[1] > 0 ? 0.6 : 0) + "%;background:" + p[2] + '"></i>'; }).join("") + "</div>" +
+      parts.map(function(p){ return '<span class="k"><i style="background:' + p[2] + '"></i>' + p[0] + '</span><span class="v">' + Math.round(p[1]).toLocaleString() + " km²</span>"; }).join("") +
+      '<span class="k" style="grid-column:1/-1;font-size:10px;color:var(--ink-faint)">of ' + b.land_km2.toLocaleString() + " km² land · " + b.protected + " km² of it protected</span>";
+
+    var sites = document.getElementById("sites");
+    meta.sites.forEach(function(s){
+      var el = document.createElement("button");
+      el.className = "site";
+      el.innerHTML = '<span class="n">' + s.rank + '</span><span><span class="t">' + s.name + '</span><br><span class="d">' + Math.round(s.ha) + " ha · rail " + fmtM(s.rail_m) + " · MyCiTi " + fmtM(s.brt_m) + " · constraint " + s.c.toFixed(2) + "</span></span>";
+      el.onclick = function(){ fly([s.lon, s.lat], 14); };
+      sites.appendChild(el);
+    });
+
+    var hoods = document.getElementById("hoods");
+    Object.keys(meta.check).sort(function(a,b){ return meta.check[b].C - meta.check[a].C; }).forEach(function(n){
+      var c = meta.check[n], el = document.createElement("button");
+      el.className = "row hood";
+      el.innerHTML = "<span>" + n + '</span><span class="bars">' + bar(c.C * 100, CLSC[1]) + bar(c.O * 100, CLSC[2]) + '</span><span class="val">C ' + c.C.toFixed(2) + " · O " + c.O.toFixed(2) + "</span>";
+      el.title = "Constraint " + c.C.toFixed(2) + ", opportunity " + c.O.toFixed(2) + " · click to zoom";
+      el.onclick = function(){ fly(meta.landmarks[n], 12.6); };
+      hoods.appendChild(el);
+    });
+  }
+
+  function probe(ll){
+    var el = document.getElementById("probe"), src = map.getSource("cursor");
+    var c = Math.floor((ll.lng - grid.bbox[0]) / (grid.bbox[2]-grid.bbox[0]) * grid.w);
+    var r = Math.floor((grid.bbox[3] - ll.lat) / (grid.bbox[3]-grid.bbox[1]) * grid.h), i = r * grid.w + c;
+    if(c < 0 || r < 0 || c >= grid.w || r >= grid.h || !grid.land[i]){
+      src.setData({type:"FeatureCollection", features:[]});
+      el.innerHTML = '<p class="verdict-sub">Open water or outside the city boundary.</p>';
+      return;
+    }
+    src.setData({type:"Feature", geometry:{type:"Point", coordinates:[ll.lng, ll.lat]}});
+    var k = grid.cls[i];
+    function rows(F, color){ return Object.keys(F).map(function(f){ var v = grid[f][i]; return '<div class="row"><span>' + F[f] + "</span>" + bar(v, color) + '<span class="val">' + v + "</span></div>"; }).join(""); }
+    var rail = grid.d_rail[i] * 25, brt = grid.d_brt[i] * 25, elev = grid.elev_dm[i] / 10;
+    el.innerHTML = '<p class="verdict" style="color:' + CLSC[k] + '">' + CLS[k] + '</p>' +
+      '<p class="verdict-sub">Constraint ' + (grid.C[i]/100).toFixed(2) + " · opportunity " + (grid.O[i]/100).toFixed(2) + " · " + Math.round(elev) + " m · slope " + grid.slope[i] + "%</p>" +
+      rows(CF, CLSC[1]) + '<h3 class="sub2" style="margin-bottom:6px">Opportunity drivers</h3>' + rows(OF, CLSC[2]) +
+      '<p class="verdict-sub" style="margin:8px 0 0">Nearest rail ' + (rail >= 6375 ? "> 6 km" : fmtM(rail)) + " · MyCiTi " + (brt >= 6375 ? "> 6 km" : fmtM(brt)) + " (straight line)</p>";
+  }
+
+  /* ---------- basemap (same muting as the other Mapbox pieces here) ---------- */
+  function muteBasemap(){
+    map.getStyle().layers.forEach(function(l){
+      try{
+        var id = l.id.toLowerCase();
+        if(l.type === "background") map.setPaintProperty(l.id, "background-color", "#EAEDEA");
+        else if(l.type === "fill" && id.indexOf("water") !== -1){ map.setPaintProperty(l.id, "fill-color", "#D8E2E8"); map.setPaintProperty(l.id, "fill-opacity", 0.8); }
+        else if(l.type === "fill" && /landuse|landcover|park/.test(id)){ map.setPaintProperty(l.id, "fill-color", "#DCE3D6"); map.setPaintProperty(l.id, "fill-opacity", 0.35); }
+        else if(l.type === "fill" && id.indexOf("building") !== -1){ map.setPaintProperty(l.id, "fill-color", "#D8D6CC"); map.setPaintProperty(l.id, "fill-opacity", 0.3); }
+        else if(l.type === "fill-extrusion") map.setPaintProperty(l.id, "fill-extrusion-opacity", 0.15);
+        else if(l.type === "line" && id.indexOf("road") !== -1){
+          map.setPaintProperty(l.id, "line-color", "#A7A9A2");
+          map.setPaintProperty(l.id, "line-opacity", /motorway|trunk|primary/.test(id) && id.indexOf("case") === -1 ? 0.4 : 0.24);
+        }
+        else if(l.type === "line" && /admin|boundary/.test(id)){ map.setPaintProperty(l.id, "line-color", "#8790A8"); map.setPaintProperty(l.id, "line-opacity", 0.35); }
+        else if(l.type === "symbol" && /poi|transit|subdivision/.test(id)) map.setLayoutProperty(l.id, "visibility", "none");
+        else if(l.type === "symbol"){
+          map.setPaintProperty(l.id, "text-color", "#33465D");
+          map.setPaintProperty(l.id, "text-halo-color", "#F4E9D2");
+          map.setPaintProperty(l.id, "text-halo-width", 1.4);
+        }
+      }catch(e){ /* paint props vary by layer */ }
+    });
+  }
+
+  function setMode(mode){
+    ["combined","constraints","opportunities"].forEach(function(m){ map.setLayoutProperty("r-" + m, "visibility", m === mode ? "visible" : "none"); });
+    document.querySelectorAll(".modes button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false"); });
+  }
+
+  function initMap(token){
+    mapboxgl.accessToken = token;
+    var b = meta.bbox, coords = [[b[0],b[3]],[b[2],b[3]],[b[2],b[1]],[b[0],b[1]]];
+    map = new mapboxgl.Map({container:"map", style:"mapbox://styles/mapbox/light-v11", bounds:[[b[0], b[1]],[b[2], b[3]]], fitBoundsOptions:{padding:{top:24, bottom:24, left:24, right:fitRight()}}, minZoom:8.4,
+                            maxBounds:[[b[0]-0.25, b[1]-0.2],[b[2]+0.25, b[3]+0.2]], attributionControl:true});
+    map.addControl(new mapboxgl.NavigationControl({showCompass:false}), "bottom-right");
+    map.dragRotate.disable(); map.touchZoomRotate.disableRotation();
+
+    var didLoad = false;
+    map.on("load", function(){
+      didLoad = true;
+      document.getElementById("setupBanner").hidden = true;
+      muteBasemap();
+      var firstLabel = map.getStyle().layers.filter(function(l){ return l.type === "symbol"; })[0];
+      var before = firstLabel && firstLabel.id;
+      ["combined","constraints","opportunities"].forEach(function(m){
+        map.addSource("r-" + m, {type:"image", url:"./data/" + m + ".png", coordinates:coords});
+        map.addLayer({id:"r-" + m, type:"raster", source:"r-" + m, layout:{visibility: m === "combined" ? "visible" : "none"},
+                      paint:{"raster-opacity":0.92, "raster-resampling":"linear", "raster-fade-duration":250}}, before);
+      });
+
+      function fc(feats){ return {type:"FeatureCollection", features:feats}; }
+      map.addSource("rail", {type:"geojson", data:fc(lines.rail.map(function(l){ return {type:"Feature", properties:{}, geometry:{type:"LineString", coordinates:l}}; }))});
+      map.addLayer({id:"rail", type:"line", source:"rail", minzoom:10.5, paint:{"line-color":"#33465D", "line-opacity":0.5, "line-width":["interpolate",["linear"],["zoom"], 10.5,0.6, 14,1.6]}}, before);
+      map.addSource("brt", {type:"geojson", data:fc(lines.brt.map(function(l){ return {type:"Feature", properties:{}, geometry:{type:"LineString", coordinates:l}}; }))});
+      map.addLayer({id:"brt", type:"line", source:"brt", minzoom:10.5, paint:{"line-color":"#33465D", "line-opacity":0.4, "line-dasharray":[2,2], "line-width":["interpolate",["linear"],["zoom"], 10.5,0.6, 14,1.4]}}, before);
+      map.addSource("stations", {type:"geojson", data:fc(meta.stations.map(function(s){ return {type:"Feature", properties:{name:s[0]}, geometry:{type:"Point", coordinates:[s[1], s[2]]}}; }))});
+      map.addLayer({id:"stations", type:"circle", source:"stations", minzoom:11, paint:{"circle-radius":["interpolate",["linear"],["zoom"], 11,1.8, 15,4.2], "circle-color":"#F4E9D2", "circle-stroke-color":"#33465D", "circle-stroke-width":1.1}});
+      map.addLayer({id:"station-labels", type:"symbol", source:"stations", minzoom:13, layout:{"text-field":["get","name"], "text-font":["DIN Pro Medium","Arial Unicode MS Regular"], "text-size":10.5, "text-anchor":"top", "text-offset":[0,0.7], "text-max-width":8},
+        paint:{"text-color":"#33465D", "text-halo-color":"#F4E9D2", "text-halo-width":1.5}});
+
+      map.addSource("cursor", {type:"geojson", data:fc([])});
+      map.addLayer({id:"cursor", type:"circle", source:"cursor", paint:{"circle-radius":["interpolate",["linear"],["zoom"], 9,4, 14,9], "circle-color":"rgba(0,0,0,0)", "circle-stroke-color":"#0F1D45", "circle-stroke-width":2}});
+
+      map.addSource("sites", {type:"geojson", data:fc(meta.sites.map(function(s){ return {type:"Feature", properties:{rank:String(s.rank), name:s.name}, geometry:{type:"Point", coordinates:[s.lon, s.lat]}}; }))});
+      map.addLayer({id:"site-dots", type:"circle", source:"sites", paint:{"circle-radius":["interpolate",["linear"],["zoom"], 9,7, 14,11], "circle-color":"#2A8F5F", "circle-stroke-color":"#F4E9D2", "circle-stroke-width":1.6}});
+      map.addLayer({id:"site-nums", type:"symbol", source:"sites", layout:{"text-field":["get","rank"], "text-font":["DIN Pro Bold","Arial Unicode MS Bold"], "text-size":["interpolate",["linear"],["zoom"], 9,9, 14,12], "text-allow-overlap":true},
+        paint:{"text-color":"#FFFFFF"}});
+      map.addLayer({id:"site-labels", type:"symbol", source:"sites", minzoom:11, layout:{"text-field":["get","name"], "text-transform":"uppercase", "text-letter-spacing":0.1, "text-font":["DIN Pro Bold","Arial Unicode MS Bold"], "text-size":11, "text-anchor":"top", "text-offset":[0,1.1], "text-max-width":8},
+        paint:{"text-color":"#0F1D45", "text-halo-color":"#F4E9D2", "text-halo-width":1.6}});
+
+      map.addSource("hoods", {type:"geojson", data:fc(Object.keys(meta.landmarks).map(function(n){ return {type:"Feature", properties:{name:n}, geometry:{type:"Point", coordinates:meta.landmarks[n]}}; }))});
+      map.addLayer({id:"hood-dots", type:"circle", source:"hoods", paint:{"circle-radius":["interpolate",["linear"],["zoom"], 9,2, 14,4], "circle-color":"#F4E9D2", "circle-stroke-color":"#0F1D45", "circle-stroke-width":1.3}});
+      map.addLayer({id:"hood-labels", type:"symbol", source:"hoods", minzoom:9.8, layout:{"text-field":["get","name"], "text-transform":"uppercase", "text-letter-spacing":0.12, "text-font":["DIN Pro Bold","Arial Unicode MS Bold"],
+        "text-size":["interpolate",["linear"],["zoom"], 10,8.5, 14,12], "text-anchor":"top", "text-offset":[0,0.7], "text-max-width":8}, paint:{"text-color":"#0F1D45", "text-halo-color":"#F4E9D2", "text-halo-width":1.6}});
+
+      document.querySelectorAll(".modes button").forEach(function(btn){ btn.onclick = function(){ setMode(btn.dataset.mode); }; });
+      map.on("mousemove", function(e){ probe(e.lngLat); });
+      map.on("click", function(e){ probe(e.lngLat); });
+      map.getCanvas().style.cursor = "crosshair";
+    });
+    map.on("error", function(e){
+      if(e && e.error && /access token|unauthorized|401|403|forbidden/i.test(e.error.message || "")) showSetupBanner("Mapbox rejected this token or style: " + e.error.message);
+    });
+    setTimeout(function(){ if(!didLoad) showSetupBanner("The basemap didn't finish loading in time. Check your connection and token, then reload."); }, 15000);
+    window.addEventListener("resize", function(){ map.resize(); });
+  }
+
+  Promise.all([
+    fetch("./data/meta.json").then(function(r){ return r.json(); }),
+    fetch("./data/grid.json").then(function(r){ return r.json(); }),
+    fetch("./data/lines.json").then(function(r){ return r.json(); })
+  ]).then(function(res){
+    meta = res[0]; lines = res[2];
+    var g = res[1];
+    grid = {w:g.w, h:g.h, bbox:g.bbox, elev_dm:b64(g.elev_dm, Int16Array)};
+    ["land","cls","C","O","slope","d_rail","d_brt"].concat(Object.keys(CF), Object.keys(OF)).forEach(function(k){ grid[k] = b64(g[k]); });
+    buildPanel();
+    return fetch("../.env", {cache:"no-store"});
+  }).then(function(r){
+    if(!r.ok) throw new Error("could not read ../.env (" + r.status + ")");
+    return r.text();
+  }).then(function(text){
+    var m = /^\s*MAPBOX_TOKEN\s*=\s*["']?([^"'\r\n]+)/m.exec(text);
+    if(!m || m[1].indexOf("YOUR_TOKEN_HERE") !== -1){ showSetupBanner("Found .env but MAPBOX_TOKEN is missing or still the placeholder."); return; }
+    initMap(m[1].trim());
+  }).catch(function(err){
+    showSetupBanner("Serve the project root over http:// so the page can read .env and data, e.g. `python serve.py`. (" + err.message + ")");
+  });
+})();
+</script>
+</body>
+</html>
