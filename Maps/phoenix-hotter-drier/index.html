@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hotter and Drier: Phoenix 1895 to 2025</title>
+<meta name="description" content="A scroll-driven map story of how Phoenix and Arizona have grown hotter and drier, built from Sky Harbor station records, NOAA statewide data, the US Drought Monitor and 2024 Landsat thermal imagery.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%23A13F2E%27/%3E%3Crect y=%2710%27 width=%2716%27 height=%276%27 fill=%27%23D9A441%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<style>
+  :root{--bg:#0E1218;--ink:#EEF2F6;--soft:#B1BCC8;--faint:#7D8998;--rule:rgba(238,242,246,.2);--hot:#C4503A;--amber:#D9A441;--cool:#3E7A8C;}
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Source Sans 3",system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
+  #map{position:fixed;inset:0;}
+  .mapboxgl-ctrl-attrib{font-size:10px;background:rgba(14,18,24,.6)!important;}
+  .mapboxgl-ctrl-attrib a{color:var(--soft)!important;}
+  #track{position:relative;z-index:1;pointer-events:none;}
+  .step{height:100vh;}
+
+  .card{position:fixed;left:20px;top:20px;max-height:calc(100vh - 40px);overflow:auto;width:min(392px,calc(100vw - 40px));display:flex;flex-direction:column;background:rgba(14,18,24,.95);border:1px solid var(--rule);border-top:3px solid var(--hot);padding:16px 18px 12px;z-index:5;}
+  .meta{display:flex;justify-content:space-between;font:500 11px/1 "IBM Plex Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:0 0 12px;}
+  .meta b{color:#E8826C;font-weight:500;}
+  .body{flex:none;transition:opacity .25s;}
+  .body.out{opacity:0;}
+  h1,h2{font:600 26px/1.08 "Source Serif 4",Georgia,serif;letter-spacing:-.01em;margin:0 0 10px;}
+  h2{font-size:23px;}
+  p{font-size:14px;line-height:1.55;color:var(--soft);margin:0 0 12px;}
+  p b{color:var(--ink);font-weight:600;}
+  .big{font:700 44px/.95 "Source Sans 3",sans-serif;letter-spacing:-.02em;margin:2px 0 0;}
+  .big small{font:400 12px/1.3 "Source Sans 3",sans-serif;color:var(--soft);letter-spacing:0;display:block;margin-top:7px;max-width:30ch;}
+  .viz{margin:14px 0 4px;}
+  svg.ch{display:block;width:100%;height:auto;overflow:visible;}
+  .gt{font:400 8.5px/1 "IBM Plex Mono",monospace;fill:var(--faint);}
+  .gl{stroke:rgba(238,242,246,.13);stroke-width:1;}
+  .ann{font:500 9px/1.2 "IBM Plex Mono",monospace;fill:var(--ink);}
+  .cap{font:400 11px/1.4 "IBM Plex Mono",monospace;color:var(--faint);margin:8px 0 0;}
+  .keys{display:grid;grid-template-columns:auto 1fr auto;gap:5px 9px;align-items:center;font:400 11px/1.2 "IBM Plex Mono",monospace;margin:8px 0 0;}
+  .keys i{display:block;width:14px;height:8px;}
+  .keys span{color:var(--soft);}
+  .keys b{font-weight:500;text-align:right;}
+  .date{font:500 26px/1 "IBM Plex Mono",monospace;letter-spacing:.03em;margin:0 0 8px;}
+  .ramp{height:9px;margin:4px 0 4px;}
+  .ramp-l{display:flex;justify-content:space-between;font:400 9px/1 "IBM Plex Mono",monospace;color:var(--soft);}
+  a.go{display:inline-block;margin-top:2px;font:500 11px/1 "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);border:1px solid var(--ink);padding:9px 12px;text-decoration:none;}
+  a.go:hover,a.go:focus-visible{background:var(--ink);color:var(--bg);outline:none;}
+  details{margin-top:14px;}
+  summary{cursor:pointer;font:500 11px/1 "IBM Plex Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);list-style:none;}
+  summary::-webkit-details-marker{display:none;}
+  summary::before{content:"+ ";}
+  details[open] summary::before{content:"\2212 ";}
+  details p{font-size:12px;margin:8px 0 0;}
+  .nav{display:flex;gap:4px;margin-top:10px;}
+  .nav button{all:unset;cursor:pointer;flex:1;height:18px;position:relative;}
+  .nav button::after{content:"";position:absolute;left:0;right:0;top:7px;height:3px;background:rgba(238,242,246,.22);}
+  .nav button[aria-current=true]::after{background:var(--hot);}
+  .nav button:hover::after{background:var(--ink);}
+  .nav button:focus-visible{outline:2px solid var(--amber);outline-offset:1px;}
+  .hint{font:400 11px/1 "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:6px 0 0;}
+  #banner{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(14,18,24,.97);padding:32px;text-align:center;}
+  #banner[hidden]{display:none;}
+  #banner p{max-width:460px;}
+  @media (max-width:700px){
+    .card{top:auto;left:0;right:0;bottom:0;width:auto;height:54vh;border-left:0;border-right:0;border-bottom:0;padding:12px 14px 8px;}
+    h1{font-size:21px}h2{font-size:19px}p{font-size:13px;margin-bottom:8px}.big{font-size:34px}.viz{margin:8px 0 2px}
+  }
+  @media (prefers-reduced-motion:reduce){.body{transition:none;}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<main id="track" aria-hidden="true"></main>
+
+<aside class="card" aria-live="polite">
+  <div class="meta"><span>Phoenix &amp; Arizona &middot; 1895 to 2025</span><b id="count">01 / 08</b></div>
+  <div class="body" id="body"></div>
+  <div class="hint">Scroll to continue</div>
+  <nav class="nav" id="nav" aria-label="Story steps"></nav>
+</aside>
+<canvas id="lapseCv" width="2" height="2" hidden></canvas>
+<div id="banner" hidden><p id="bannerMsg">Add MAPBOX_TOKEN to .env next to this page and serve it over http (python serve.py).</p></div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var S, lapse, map, az, drought, scene = -1, anim = null, ready = false, dyear = 2000, dlast = 0, lfT = 0;
+  var MON = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+  var CAT = [["D0","Abnormally dry","#8F8C5A"],["D1","Moderate","#D0A040"],["D2","Severe","#D9763A"],["D3","Extreme","#B8402F"],["D4","Exceptional","#6B1F1F"]];
+  var RAMP = ["#0d0830","#43107a","#9b2a85","#e0475f","#fd9b5c","#fcf1b4"];
+  var LUT = (function(){
+    var c = document.createElement("canvas"); c.width = 256; c.height = 1; var g = c.getContext("2d"), gr = g.createLinearGradient(0,0,256,0);
+    RAMP.forEach(function(col,i){ gr.addColorStop(i/(RAMP.length-1), col); }); g.fillStyle = gr; g.fillRect(0,0,256,1);
+    var d = g.getImageData(0,0,256,1).data, o = []; for(var i = 0; i < 256; i++) o.push([d[i*4],d[i*4+1],d[i*4+2]]); return o;
+  })();
+  function mean(a){ return a.reduce(function(s,v){ return s + v; }, 0) / a.length; }
+  function sgn(v){ return Math.abs(v) < .05 ? "0.0" : (v > 0 ? "+" : "−") + Math.abs(v).toFixed(1); }
+  function fx(v,d){ return v.toFixed(d === undefined ? 1 : d); }
+  function hex(h){ return [1,3,5].map(function(i){ return parseInt(h.substr(i,2),16); }); }
+  function mix(a,b,t){ var x = hex(a), y = hex(b); return "rgb(" + x.map(function(v,k){ return Math.round(v + (y[k]-v)*Math.max(0,Math.min(1,t))); }).join(",") + ")"; }
+  function ease(t){ return 1 - Math.pow(1 - t, 3); }
+  function yr(rows,a,b){ return rows.filter(function(r){ return r[0] >= a && r[0] <= b; }).map(function(r){ return r[1]; }); }
+
+  /* ---------- charts: each returns SVG for progress p in 0..1 ---------- */
+  var W = 312;
+  function axes(x0, x1, lo, hi, step, fmt, H, L){
+    var s = "";
+    for(var v = Math.ceil(lo/step)*step; v <= hi; v += step){ var y = Y(v, lo, hi, H); s += '<line class="gl" x1="' + L + '" x2="' + (W-4) + '" y1="' + y + '" y2="' + y + '"/><text class="gt" x="' + (L-4) + '" y="' + (y+3) + '" text-anchor="end">' + (fmt ? fmt(v) : v) + '</text>'; }
+    return s;
+  }
+  function Y(v, lo, hi, H){ return 6 + (1 - (v - lo) / (hi - lo)) * (H - 22); }
+
+  function stripes(p){
+    var t = S.tavg, n = t.length, lo = Math.min.apply(null, t.map(function(r){ return r[1]; })), hi = Math.max.apply(null, t.map(function(r){ return r[1]; })), base = S.summary.early_t, w = W / n, g = "";
+    t.forEach(function(r, i){
+      if(i / n > p) return;
+      var a = (r[1] - base) / Math.max(hi - base, base - lo);
+      g += '<rect x="' + (i*w).toFixed(2) + '" y="0" width="' + (w + .6).toFixed(2) + '" height="92" fill="' + (a >= 0 ? mix("#D8D2C6","#A13F2E",a*1.15) : mix("#D8D2C6","#2F6A82",-a*1.15)) + '"/>';
+    });
+    return '<svg class="ch" viewBox="0 0 312 112" role="img" aria-label="Arizona annual mean temperature, one stripe per year, 1895 to 2025, shifting from blue to red">' + g +
+      '<text class="gt" x="0" y="106">1895</text><text class="gt" x="156" y="106" text-anchor="middle">1960</text><text class="gt" x="312" y="106" text-anchor="end">2025</text></svg>';
+  }
+  function bars(rows, key, p, o){
+    var H = 150, L = 26, n = rows.length, bw = (W - L - 4) / n, hi = o.hi, g = axes(0,0,0,hi,o.step,null,H,L), cut = p * n;
+    rows.forEach(function(r, i){
+      if(i >= cut) return;
+      var v = r[key], h = (v / hi) * (H - 22) * Math.min(1, cut - i), x = L + i * bw;
+      g += '<rect x="' + x.toFixed(2) + '" y="' + (H - 16 - h).toFixed(2) + '" width="' + Math.max(1, bw - .7).toFixed(2) + '" height="' + h.toFixed(2) + '" fill="' + mix("#D9A441","#B8402F", v / hi) + '"/>';
+    });
+    if(p > .98) o.eras.forEach(function(e){
+      var i0 = rows.findIndex(function(r){ return r.year >= e.a; }), i1 = rows.length - 1 - rows.slice().reverse().findIndex(function(r){ return r.year <= e.b; }), y = H - 16 - (e.v / hi) * (H - 22);
+      g += '<line x1="' + (L + i0*bw) + '" x2="' + (L + (i1+1)*bw) + '" y1="' + y + '" y2="' + y + '" stroke="#EEF2F6" stroke-width="1.6"/><text class="ann" x="' + (L + (i0+i1+1)*bw/2) + '" y="' + (y - 5) + '" text-anchor="middle">' + fx(e.v) + ' avg</text>';
+    });
+    var y0 = rows[0].year, y1 = rows[rows.length-1].year;
+    return '<svg class="ch" viewBox="0 0 312 ' + H + '" role="img" aria-label="' + o.label + '">' + g + '<text class="gt" x="' + L + '" y="' + (H-3) + '">' + y0 + '</text><text class="gt" x="' + (W-4) + '" y="' + (H-3) + '" text-anchor="end">' + y1 + '</text></svg>';
+  }
+  function pdsiChart(p){
+    var rows = S.pdsi, H = 150, L = 26, n = rows.length, bw = (W - L - 4) / n, lo = -6, hi = 6, g = axes(0,0,lo,hi,3,function(v){ return v > 0 ? "+" + v : v; },H,L), cut = p * n, z = Y(0,lo,hi,H);
+    rows.forEach(function(r, i){
+      if(i >= cut) return;
+      var v = r[1], y = Y(v,lo,hi,H), x = L + i * bw, f = Math.min(1, cut - i);
+      g += '<rect x="' + x.toFixed(2) + '" y="' + (v >= 0 ? z - (z - y) * f : z).toFixed(2) + '" width="' + Math.max(1, bw - .7).toFixed(2) + '" height="' + (Math.abs(z - y) * f).toFixed(2) + '" fill="' + (v >= 0 ? "#3E7A8C" : "#C4503A") + '"/>';
+    });
+    g += '<line x1="' + L + '" x2="' + (W-4) + '" y1="' + z + '" y2="' + z + '" stroke="#EEF2F6" stroke-width="1"/>';
+    if(p > .98){
+      [[1895,1999,S.summary.pd_a],[2000,2025,S.summary.pd_b]].forEach(function(e){
+        var i0 = e[0] - 1895, i1 = e[1] - 1895, y = Y(e[2],lo,hi,H);
+        g += '<line x1="' + (L + i0*bw) + '" x2="' + (L + (i1+1)*bw) + '" y1="' + y + '" y2="' + y + '" stroke="#EEF2F6" stroke-width="2.2"/><text class="ann" x="' + (L + (i0+i1+1)*bw/2) + '" y="' + (e[2] > 0 ? y - 6 : y + 14) + '" text-anchor="middle">' + (e[2] > 0 ? "+" : "−") + Math.abs(e[2]).toFixed(1) + '</text>';
+      });
+    }
+    return '<svg class="ch" viewBox="0 0 312 ' + H + '" role="img" aria-label="Arizona annual Palmer Drought Severity Index 1895 to 2025; negative is drier">' + g + '<text class="gt" x="' + L + '" y="' + (H-3) + '">1895</text><text class="gt" x="' + (W-4) + '" y="' + (H-3) + '" text-anchor="end">2025</text></svg>';
+  }
+  function droughtChart(year){
+    var st = S.usdm, H = 112, L = 26, t0 = Date.UTC(2000,0,1), t1 = Date.UTC(2026,0,1), X = function(d){ return L + (Date.parse(d) - t0) / (t1 - t0) * (W - L - 4); }, g = "";
+    [0,50,100].forEach(function(v){ var y = 6 + (1 - v/100) * 86; g += '<line class="gl" x1="' + L + '" x2="' + (W-4) + '" y1="' + y + '" y2="' + y + '"/><text class="gt" x="' + (L-4) + '" y="' + (y+3) + '" text-anchor="end">' + v + '%</text>'; });
+    for(var k = 4; k >= 0; k--){
+      var top = st.map(function(r){ var s = 0; for(var j = k; j <= 4; j++) s += r["d" + j]; return X(r.d).toFixed(1) + "," + (6 + (1 - Math.min(100,s)/100) * 86).toFixed(1); }).join(" ");
+      g += '<polygon points="' + X(st[0].d) + ',92 ' + top + ' ' + X(st[st.length-1].d) + ',92" fill="' + CAT[k][2] + '" opacity="' + (k === 0 ? .8 : .95) + '"/>';
+    }
+    var x = L + (year - 2000 + .42) / 26 * (W - L - 4);
+    g += '<line x1="' + x + '" x2="' + x + '" y1="6" y2="92" stroke="#EEF2F6" stroke-width="1.4"/><text class="gt" x="' + L + '" y="106">2000</text><text class="gt" x="' + (W-4) + '" y="106" text-anchor="end">2025</text>';
+    return '<svg class="ch" viewBox="0 0 312 112" role="img" aria-label="Share of Arizona in each drought category, weekly, 2000 to 2025">' + g + '</svg>';
+  }
+  function droughtShare(year){
+    var rows = S.usdm.filter(function(r){ return r.d.slice(0,4) === String(year) && +r.d.slice(5,7) <= 6 && +r.d.slice(5,7) >= 5; }), r = rows[Math.floor(rows.length/2)] || S.usdm[0];
+    return CAT.map(function(c, i){ var s = 0; for(var j = i; j <= 4; j++) s += r["d" + j]; return s; });
+  }
+
+  /* ---------- thermal frames (2024 Landsat) ---------- */
+  function lapseAt(t){ var a = Math.floor(t), b = Math.min(a + 1, lapse.n - 1); return [a,b,t-a]; }
+  function drawLapse(t){
+    var m = lapse.meta, n = m.w * m.h, k = lapseAt(t), oa = k[0]*n, ob = k[1]*n, d = lapse.img.data;
+    for(var i = 0; i < n; i++){
+      var A = lapse.F[oa+i], B = lapse.F[ob+i], o = i*4;
+      if(!A && !B){ d[o+3] = 0; continue; }
+      if(!A) A = B;
+      if(!B) B = A;
+      var c = LUT[Math.max(0,Math.min(255,Math.round((A + (B-A)*k[2] - 1)/254*255)))];
+      d[o] = c[0]; d[o+1] = c[1]; d[o+2] = c[2]; d[o+3] = 255;
+    }
+    lapse.ctx.putImageData(lapse.img, 0, 0);
+  }
+  function lapseDate(t){
+    var k = lapseAt(t), a = Date.parse(lapse.meta.dates[k[0]]), b = Date.parse(lapse.meta.dates[k[1]]), d = new Date(a + (b-a)*k[2]);
+    return (d.getUTCDate() < 10 ? "0" : "") + d.getUTCDate() + " " + MON[d.getUTCMonth()] + " 2024";
+  }
+
+  /* ---------- steps ---------- */
+  var hot = function(){ return S.phoenix; };
+  var steps = [
+    { cam:{center:[-111.7,34.3], zoom:5.9}, layers:{}, html:function(){ return '<h1>Hotter and drier, in the record</h1><p>Weather stations, drought maps and satellite thermal images agree: Arizona has warmed and dried over the past century, and Phoenix feels it most. Each step below is built from one public dataset, and the map moves with the story.</p><p><b>Scroll to start.</b></p>'; } },
+    { cam:{center:[-111.7,34.3], zoom:5.9}, layers:{}, dur:2600, html:function(){ var s = S.summary; return '<h2>Arizona has warmed</h2><p>The state averaged <b>' + fx(s.early_t) + '&deg;F</b> a year from 1895 to 1950 and <b>' + fx(s.late_t) + '&deg;F</b> from 2000 to 2025, a rise of <b>' + fx(s.late_t - s.early_t) + '&deg;F</b>. One stripe is one year.</p><div class="viz" id="viz"></div><p class="cap">Blue: cooler than the 1895 to 1950 average. Red: warmer.</p>'; }, draw:function(p){ $("viz").innerHTML = stripes(p); } },
+    { cam:{center:[-112.0,33.5], zoom:8.6}, layers:{station:1}, dur:3000, html:function(){ var s = S.summary; return '<h2>Phoenix: ' + fx(s.hot_b,0) + ' days a year at 110&deg;F or higher</h2><p>Sky Harbor averaged <b>' + fx(s.hot_a) + '</b> such days a year from 1948 to 1977 and <b>' + fx(s.hot_b) + '</b> from 1996 to 2025. One bar is one year.</p><div class="viz" id="viz"></div><p class="cap">The airport sits inside the city, so this record carries city growth as well as regional warming. The next steps separate the two.</p>'; },
+      draw:function(p){ var a = hot(), s = S.summary; $("viz").innerHTML = bars(a, "hot110", p, {hi:Math.ceil(Math.max.apply(null,a.map(function(r){ return r.hot110; }))/20)*20, step:20, label:"Days per year at or above 110 degrees Fahrenheit at Phoenix Sky Harbor, 1948 to 2025", eras:[{a:1948,b:1977,v:s.hot_a},{a:1996,b:2025,v:s.hot_b}]}); } },
+    { cam:{center:[-112.0,33.5], zoom:8.6}, layers:{station:1}, dur:3000, html:function(){ var s = S.summary, a = hot(), m0 = mean(a.filter(function(r){ return r.year <= 1977; }).map(function(r){ return r.summer_min; })), m1 = mean(a.filter(function(r){ return r.year >= 1996; }).map(function(r){ return r.summer_min; }));
+        return '<h2>The nights stopped cooling off</h2><p>Nights that never fall below 90&deg;F were rare: <b>' + fx(s.wn_a) + '</b> a year from 1948 to 1977, against <b>' + fx(s.wn_b) + '</b> from 1996 to 2025. The average summer low rose from <b>' + fx(m0) + '&deg;F</b> to <b>' + fx(m1) + '&deg;F</b>.</p><div class="viz" id="viz"></div><p class="cap">Nights at or above 90&deg;F per year. Warm nights deny people and buildings the overnight recovery.</p>'; },
+      draw:function(p){ var a = hot(), s = S.summary; $("viz").innerHTML = bars(a, "warm_nights", p, {hi:Math.ceil(Math.max.apply(null,a.map(function(r){ return r.warm_nights; }))/10)*10, step:10, label:"Nights per year with a low of 90 degrees Fahrenheit or higher at Phoenix Sky Harbor", eras:[{a:1948,b:1977,v:s.wn_a},{a:1996,b:2025,v:s.wn_b}]}); } },
+    { cam:{center:[-112.04,33.45], zoom:9.6}, layers:{lapse:1}, dur:0, loop:true, html:function(){ var m = lapse.meta, k = Object.keys(m.series), g = m.series[k[2]].map(function(v,i){ return v - m.series[k[0]][i]; }), mx = Math.max.apply(null,g);
+        return '<h2>Concrete adds to it</h2><p>Climate change raises the baseline; the city sets how much of it people feel. Across 2024, paved ground ran up to <b>' + fx(mx) + '&deg;C</b> hotter than tree-covered ground, and bare open ground sat in between.</p><div class="date" id="ldate">&nbsp;</div><div class="ramp" id="ramp"></div><div class="ramp-l"><span>13&deg;C</span><span>27&deg;C</span><span>42&deg;C</span><span>56&deg;C</span></div><div class="keys" id="keys"></div><p class="cap">Landsat 8 and 9 surface temperature at about 10:30 a.m., one frame per clear pass, blended between passes.</p>'; },
+      after:function(){ $("ramp").style.background = "linear-gradient(90deg," + RAMP.join(",") + ")"; }, tick:function(t){
+        var m = lapse.meta, k = Object.keys(m.series), c = ["#6FB59A","#A9B5C2","#E0674F"], f = lapseAt(t);
+        $("ldate").textContent = lapseDate(t);
+        $("keys").innerHTML = k.map(function(name, j){ var s = m.series[name], v = s[f[0]] + (s[f[1]] - s[f[0]]) * f[2]; return '<i data-c="' + c[j] + '"></i><span>' + name + '</span><b>' + fx(v) + '&deg;C</b>'; }).join("");
+        document.querySelectorAll("#keys i").forEach(function(el){ el.style.background = el.dataset.c; }); } },
+    { cam:{center:[-111.7,34.3], zoom:5.9}, layers:{}, dur:3400, html:function(){ var s = S.summary, c0 = mean(yr(S.pcp,1895,1999)), c1 = mean(yr(S.pcp,2000,2025)), dp = (c1 - c0) / c0 * 100;
+        var rain = Math.abs(dp) < 5 ? 'Statewide rainfall has barely moved (<b>' + fx(c0) + ' in</b> a year before 2000, <b>' + fx(c1) + ' in</b> since), so heat does most of the drying: hotter air pulls more water from soil and plants.' : 'Statewide rainfall changed from <b>' + fx(c0) + ' in</b> a year before 2000 to <b>' + fx(c1) + ' in</b> since, and heat dries the ground further.';
+        return '<h2>The ground is drier</h2><p>The Palmer Drought Severity Index blends rain and temperature into soil moisture. Arizona averaged <b>' + sgn(s.pd_a) + '</b> before 2000 and <b>' + sgn(s.pd_b) + '</b> since. One bar is one year.</p><p>' + rain + '</p><div class="viz" id="viz"></div><p class="cap">Rust: drier than normal. Teal: wetter.</p>'; }, draw:function(p){ $("viz").innerHTML = pdsiChart(p); } },
+    { cam:{center:[-111.7,34.3], zoom:5.9}, layers:{drought:1}, dur:0, loop:true, html:function(){ return '<h2>Drought, year by year</h2><p>Each frame is the US Drought Monitor map from the first week of June. The share of Arizona in drought (D1 or worse) averaged <b>' + fx(mean(S.usdm.map(function(r){ return r.d1 + r.d2 + r.d3 + r.d4; })),0) + '%</b> of the state across the weekly maps from 2000 to 2025.</p><div class="date" id="dyr">2000</div><div class="keys" id="dkeys"></div><div class="viz" id="viz"></div>'; },
+      tick:function(y){ $("dyr").textContent = y; var sh = droughtShare(y); $("dkeys").innerHTML = CAT.map(function(c,i){ return '<i data-c="' + c[2] + '"></i><span>' + c[0] + ' ' + c[1] + '</span><b>' + fx(sh[i],0) + '%</b>'; }).join(""); document.querySelectorAll("#dkeys i").forEach(function(el){ el.style.background = el.dataset.c; }); $("viz").innerHTML = droughtChart(y); } },
+    { cam:{center:[-112.04,33.45], zoom:9.6}, layers:{lapse:1}, dur:0, still:true, html:function(){ return '<h2>What shade can do</h2><p>Trees cannot cool the climate, but they cool the ground. In the Phoenix thermal data, each <b>10 more points of tree canopy</b> goes with a surface about <b>' + fx(Math.abs(S.canopy.per10)) + '&deg;C</b> cooler, net of pavement. Only about a tenth of the metro has any real canopy.</p><div class="big">' + "−" + fx(Math.abs(S.canopy.per10)) + '&deg;C<small>surface temperature per +10 points of canopy, holding pavement fixed</small></div><div class="viz"><a class="go" href="../_alternates/microclimate-micro-neighborhoods/">Open the canopy and pavement map</a></div><details><summary>Sources and limits</summary><p>Phoenix Sky Harbor daily records: NOAA RCC-ACIS, 1948 to 2025. Arizona temperature, rainfall and PDSI: NOAA NCEI Climate at a Glance. Drought: US Drought Monitor (National Drought Mitigation Center, USDA, NOAA). Thermal images: USGS Landsat 8 and 9 Level 2 via Microsoft Planetary Computer. Boundaries: US Census TIGERweb.</p><p>These records show what happened, not why. The statewide warming tracks the global rise from greenhouse gases; the Sky Harbor record also includes the growth of the city around the station. Surface temperature is not air temperature. The canopy figure is a statistical association from one clear August afternoon, not a controlled experiment.</p></details>'; } }
+  ];
+
+  /* ---------- scene control ---------- */
+  var LAYERS = ["az-line","mask","drought-fill","station-ring","station-dot","station-label","lapse"];
+  function showLayers(want){
+    map.setLayoutProperty("drought-fill","visibility", want.drought ? "visible" : "none");
+    ["station-ring","station-dot","station-label"].forEach(function(l){ map.setLayoutProperty(l,"visibility", want.station ? "visible" : "none"); });
+    map.setPaintProperty("lapse","raster-opacity", want.lapse ? .92 : 0);
+  }
+  function setDrought(y){
+    var d = drought[String(y)]; if(!d) return;
+    var feats = []; CAT.forEach(function(c, i){ (d.polys[String(i)] || []).forEach(function(poly){ feats.push({type:"Feature", properties:{dm:i}, geometry:{type:"Polygon", coordinates:poly}}); }); });
+    map.getSource("drought").setData({type:"FeatureCollection", features:feats});
+  }
+  function go(i){
+    if(i === scene || !ready) return;
+    var prev = scene; scene = i;
+    if(anim){ cancelAnimationFrame(anim.id); anim = null; }
+    var st = steps[i], body = $("body");
+    body.classList.add("out");
+    setTimeout(function(){
+      if(scene !== i) return;
+      body.innerHTML = st.html(); body.classList.remove("out");
+      $("count").textContent = (i < 9 ? "0" : "") + (i+1) + " / 0" + steps.length;
+      document.querySelectorAll("#nav button").forEach(function(b, k){ if(k === i) b.setAttribute("aria-current","true"); else b.removeAttribute("aria-current"); });
+      if(st.after) st.after();
+      var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, t0 = performance.now();
+      if(st.draw){
+        if(reduce) st.draw(1); else (function run(now){ var p = Math.min(1, (now - t0) / st.dur); st.draw(ease(p)); if(p < 1) anim = {id:requestAnimationFrame(run)}; })(t0);
+      }
+      if(st.loop){
+        var last = t0, tt = st.still ? 17 : 0;
+        if(i === 6){ dyear = 2000; setDrought(2000); }
+        (function run(now){
+          var dt = Math.min(.1, (now - last) / 1000); last = now;
+          if(i === 4){ tt += dt * (lapse.n - 1) / 22; if(tt >= lapse.n - 1) tt -= lapse.n - 1; drawLapse(tt); st.tick(tt); }
+          if(i === 6){ lfT += dt; var y = 2000 + Math.floor((reduce ? 25 : lfT / .55) % 26); if(y !== dyear){ dyear = y; setDrought(y); } st.tick(y); }
+          anim = {id:requestAnimationFrame(run)};
+        })(t0);
+        lfT = 0;
+      }
+      if(i === 7){ drawLapse(lapse.meta.dates.indexOf("2024-08-19") >= 0 ? lapse.meta.dates.indexOf("2024-08-19") : 17); }
+    }, prev < 0 ? 0 : 220);
+    showLayers(st.layers);
+    var pad = innerWidth > 700 ? {left:420, top:20, right:20, bottom:20} : {left:0, top:20, right:0, bottom:Math.round(innerHeight * .5)};
+    map.flyTo({center:st.cam.center, zoom:st.cam.zoom - (innerWidth > 700 ? 0 : .6), padding:pad, duration:prev < 0 ? 0 : 2200, essential:true});
+  }
+  function onScroll(){
+    var h = innerHeight, i = Math.max(0, Math.min(steps.length - 1, Math.floor((scrollY + h * .5) / h)));
+    go(i);
+  }
+
+  /* ---------- map ---------- */
+  function mute(){
+    map.getStyle().layers.forEach(function(l){
+      try{
+        var id = l.id.toLowerCase();
+        if(l.type === "background") map.setPaintProperty(l.id,"background-color","#10151C");
+        else if(l.type === "fill" && id.indexOf("water") !== -1){ map.setPaintProperty(l.id,"fill-color","#080B10"); }
+        else if(l.type === "fill" && /landuse|landcover|park/.test(id)){ map.setPaintProperty(l.id,"fill-color","#151C25"); map.setPaintProperty(l.id,"fill-opacity",.35); }
+        else if(l.type === "fill-extrusion" || (l.type === "fill" && id.indexOf("building") !== -1)) map.setPaintProperty(l.id, l.type === "fill" ? "fill-opacity" : "fill-extrusion-opacity", .15);
+        else if(l.type === "line" && id.indexOf("road") !== -1){ map.setPaintProperty(l.id,"line-color","#3B4656"); map.setPaintProperty(l.id,"line-opacity",.22); }
+        else if(l.type === "line" && /admin|boundary/.test(id)){ map.setPaintProperty(l.id,"line-color","#5B6879"); map.setPaintProperty(l.id,"line-opacity",.35); }
+        else if(l.type === "symbol" && /poi|transit|subdivision/.test(id)) map.setLayoutProperty(l.id,"visibility","none");
+        else if(l.type === "symbol"){ map.setPaintProperty(l.id,"text-color","#8391A3"); map.setPaintProperty(l.id,"text-halo-color","#10151C"); map.setPaintProperty(l.id,"text-halo-width",1.4); }
+      }catch(e){}
+    });
+  }
+  function initMap(token){
+    mapboxgl.accessToken = token;
+    map = new mapboxgl.Map({container:"map", style:"mapbox://styles/mapbox/dark-v11", center:[-111.7,34.3], zoom:5.9, minZoom:4.5, projection:"mercator", attributionControl:true, dragRotate:false});
+    map.dragRotate.disable(); map.touchZoomRotate.disableRotation(); map.scrollZoom.disable();
+    var didLoad = false;
+    map.on("load", function(){
+      didLoad = true; mute();
+      var firstLabel = map.getStyle().layers.filter(function(l){ return l.type === "symbol"; })[0], before = firstLabel && firstLabel.id;
+      var b = lapse.meta.bbox, ring = az.geometry.coordinates[0];
+      map.addSource("lapse", {type:"canvas", canvas:"lapseCv", animate:true, coordinates:[[b[0],b[3]],[b[2],b[3]],[b[2],b[1]],[b[0],b[1]]]});
+      map.addLayer({id:"lapse", type:"raster", source:"lapse", paint:{"raster-opacity":0,"raster-resampling":"linear","raster-fade-duration":0}}, before);
+      map.addSource("drought", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
+      map.addLayer({id:"drought-fill", type:"fill", source:"drought", layout:{visibility:"none"}, paint:{"fill-color":["match",["get","dm"],0,CAT[0][2],1,CAT[1][2],2,CAT[2][2],3,CAT[3][2],4,CAT[4][2],"#000"],"fill-opacity":.86,"fill-antialias":false}}, before);
+      map.addSource("az", {type:"geojson", data:{type:"FeatureCollection", features:[
+        {type:"Feature", properties:{k:"mask"}, geometry:{type:"Polygon", coordinates:[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]], ring]}},
+        {type:"Feature", properties:{k:"line"}, geometry:{type:"LineString", coordinates:ring}}]}});
+      map.addLayer({id:"mask", type:"fill", source:"az", filter:["==",["get","k"],"mask"], paint:{"fill-color":"#0A0D12","fill-opacity":.7}}, before);
+      map.addLayer({id:"az-line", type:"line", source:"az", filter:["==",["get","k"],"line"], paint:{"line-color":"#EEF2F6","line-opacity":.75,"line-width":["interpolate",["linear"],["zoom"],5,1,10,2]}}, before);
+      map.addSource("station", {type:"geojson", data:{type:"Feature", properties:{name:"Phoenix Sky Harbor"}, geometry:{type:"Point", coordinates:[-112.0116,33.4373]}}});
+      map.addLayer({id:"station-ring", type:"circle", source:"station", layout:{visibility:"none"}, paint:{"circle-radius":["interpolate",["linear"],["zoom"],7,8,11,18],"circle-color":"rgba(0,0,0,0)","circle-stroke-color":"#D9A441","circle-stroke-width":1.6}});
+      map.addLayer({id:"station-dot", type:"circle", source:"station", layout:{visibility:"none"}, paint:{"circle-radius":["interpolate",["linear"],["zoom"],7,2.2,11,4],"circle-color":"#EEF2F6"}});
+      map.addLayer({id:"station-label", type:"symbol", source:"station", layout:{visibility:"none","text-field":["get","name"],"text-transform":"uppercase","text-letter-spacing":.12,"text-font":["DIN Pro Bold","Arial Unicode MS Bold"],"text-size":["interpolate",["linear"],["zoom"],7,9,11,12],"text-anchor":"top","text-offset":[0,1.6]},
+        paint:{"text-color":"#EEF2F6","text-halo-color":"#0E1218","text-halo-width":1.8}});
+      var cv = $("lapseCv"); cv.width = lapse.meta.w; cv.height = lapse.meta.h; lapse.ctx = cv.getContext("2d"); lapse.img = lapse.ctx.createImageData(lapse.meta.w, lapse.meta.h);
+      ready = true; $("nav").innerHTML = steps.map(function(s,i){ return '<button type="button" aria-label="Go to step ' + (i+1) + '"></button>'; }).join("");
+      document.querySelectorAll("#nav button").forEach(function(btn, i){ btn.onclick = function(){ scrollTo({top:i * innerHeight, behavior:"smooth"}); }; });
+      $("track").innerHTML = steps.map(function(){ return '<section class="step"></section>'; }).join("");
+      addEventListener("scroll", onScroll, {passive:true}); addEventListener("resize", function(){ map.resize(); });
+      onScroll();
+    });
+    map.on("error", function(e){ console.error("map error:", e && e.error && e.error.message); if(e && e.error && /access token|unauthorized|401|403/i.test(e.error.message || "")){ $("banner").hidden = false; $("bannerMsg").textContent = "Mapbox rejected this token: " + e.error.message; } });
+    setTimeout(function(){ if(!didLoad){ $("banner").hidden = false; $("bannerMsg").textContent = "The basemap did not load in time. Check your connection and token, then reload."; } }, 30000);
+  }
+
+  Promise.all([fetch("data/story.json").then(function(r){ return r.json(); }), fetch("data/drought.json").then(function(r){ return r.json(); }), fetch("data/arizona.geojson").then(function(r){ return r.json(); }),
+               fetch("data/lst_meta.json").then(function(r){ return r.json(); }), fetch("data/lst_frames.bin").then(function(r){ return r.arrayBuffer(); }), fetch(".env", {cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error("could not read .env"); return r.text(); })])
+  .then(function(r){
+    S = r[0]; drought = r[1]; az = r[2].features[0]; lapse = {meta:r[3], n:r[3].dates.length, F:new Uint8Array(r[4])};
+    var m = /^\s*MAPBOX_TOKEN\s*=\s*["']?([^"'\r\n]+)/m.exec(r[5]);
+    if(!m){ $("banner").hidden = false; $("bannerMsg").textContent = "MAPBOX_TOKEN is missing from .env."; return; }
+    $("body").innerHTML = "";
+    initMap(m[1].trim());
+  }).catch(function(e){ $("banner").hidden = false; $("bannerMsg").textContent = "Serve this folder over http (python serve.py). " + e.message; });
+})();
+</script>
+</body>
+</html>
