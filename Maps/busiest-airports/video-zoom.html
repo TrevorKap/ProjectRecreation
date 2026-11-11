@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The 30 Busiest Airports, zoom animation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<style>
+  html,body{ margin:0; width:1080px; height:1350px; overflow:hidden; background:#07090B; color:#EDEFEA; font-family:"Barlow",system-ui,sans-serif; }
+  #c{ position:absolute; left:0; top:0; }
+  #head{ position:absolute; left:54px; right:54px; top:56px; }
+  #head h1{ font:700 84px/.9 "Barlow Condensed",sans-serif; text-transform:uppercase; margin:0 0 14px; }
+  #head p{ font-size:31px; line-height:1.25; color:#A9B3AE; margin:0; }
+  #cap{ position:absolute; left:54px; right:54px; bottom:96px; opacity:0; }
+  #cap .n{ font:700 168px/.8 "Barlow Condensed",sans-serif; color:#FFB23D; margin-bottom:14px; }
+  #cap .city{ font:700 64px/.95 "Barlow Condensed",sans-serif; text-transform:uppercase; }
+  #cap .pax{ font-size:33px; margin-top:4px; }
+  #cap .sub{ font-size:23px; color:#A9B3AE; margin-top:4px; }
+  #fin{ position:absolute; left:54px; right:54px; bottom:96px; opacity:0; }
+  #fin .big{ font:700 132px/.88 "Barlow Condensed",sans-serif; text-transform:uppercase; }
+  #fin p{ font-size:32px; color:#A9B3AE; margin:12px 0 0; }
+  #credit{ position:absolute; left:54px; bottom:36px; font-size:19px; color:#7A8680; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1350"></canvas>
+<div id="head"><h1>The 30 busiest airports</h1><p id="dek"></p></div>
+<div id="cap"><div class="n" id="capN"></div><div class="city" id="capCity"></div><div class="pax" id="capPax"></div><div class="sub" id="capSub"></div></div>
+<div id="fin"><div class="big" id="finBig"></div><p id="finP"></p></div>
+<div id="credit"></div>
+<script>
+var AIRPORTS = [{"rank":1,"name":"Hartsfield–Jackson Atlanta International Airport","city":"Atlanta","country":"United States","iata":"ATL","pax":106302208,"lon":-84.43,"lat":33.64},{"rank":2,"name":"Dubai International Airport","city":"Garhoud","country":"United Arab Emirates","iata":"DXB","pax":95192160,"lon":55.36,"lat":25.25},{"rank":3,"name":"Tokyo Haneda Airport","city":"Ōta","country":"Japan","iata":"HND","pax":91679814,"lon":139.78,"lat":35.55},{"rank":4,"name":"Dallas Fort Worth International Airport","city":"Dallas–Fort Worth","country":"United States","iata":"DFW","pax":85660127,"lon":-97.04,"lat":32.9},{"rank":5,"name":"Shanghai Pudong International Airport","city":"Pudong","country":"China","iata":"PVG","pax":84994548,"lon":121.81,"lat":31.14},{"rank":6,"name":"O'Hare International Airport","city":"Chicago","country":"United States","iata":"ORD","pax":84856018,"lon":-87.9,"lat":41.98},{"rank":7,"name":"Heathrow Airport","city":"Hillingdon","country":"United Kingdom","iata":"LHR","pax":84482126,"lon":-0.46,"lat":51.47},{"rank":8,"name":"Istanbul Airport","city":"Arnavutköy","country":"Turkey","iata":"IST","pax":84437710,"lon":28.75,"lat":41.28},{"rank":9,"name":"Guangzhou Baiyun International Airport","city":"Baiyun-Huadu","country":"China","iata":"CAN","pax":83582952,"lon":113.3,"lat":23.39},{"rank":10,"name":"Denver International Airport","city":"Denver","country":"United States","iata":"DEN","pax":82427962,"lon":-104.67,"lat":39.86},{"rank":11,"name":"Indira Gandhi International Airport","city":"Palam","country":"India","iata":"DEL","pax":78148081,"lon":77.1,"lat":28.57},{"rank":12,"name":"Seoul Incheon International Airport","city":"Jung District","country":"South Korea","iata":"ICN","pax":74126912,"lon":126.45,"lat":37.47},{"rank":13,"name":"Los Angeles International Airport","city":"Los Angeles","country":"United States","iata":"LAX","pax":73709594,"lon":-118.41,"lat":33.94},{"rank":14,"name":"Charles de Gaulle Airport","city":"Roissy-en-France","country":"France","iata":"CDG","pax":72029407,"lon":2.55,"lat":49.01},{"rank":15,"name":"Beijing Capital International Airport","city":"Chaoyang-Shunyi","country":"China","iata":"PEK","pax":70742712,"lon":116.58,"lat":40.08},{"rank":16,"name":"Singapore Changi Airport","city":"Changi","country":"Singapore","iata":"SIN","pax":69982000,"lon":103.99,"lat":1.35},{"rank":17,"name":"Amsterdam Airport Schiphol","city":"Haarlemmermeer","country":"Netherlands","iata":"AMS","pax":68771592,"lon":4.76,"lat":52.31},{"rank":18,"name":"Adolfo Suárez Madrid–Barajas Airport","city":"Community of Madrid","country":"Spain","iata":"MAD","pax":68118754,"lon":-3.56,"lat":40.47},{"rank":19,"name":"Shenzhen Bao'an International Airport","city":"Bao'an","country":"China","iata":"SZX","pax":66485213,"lon":113.81,"lat":22.64},{"rank":20,"name":"Kuala Lumpur International Airport","city":"Sepang","country":"Malaysia","iata":"KUL","pax":63409501,"lon":101.71,"lat":2.75},{"rank":21,"name":"Frankfurt Airport","city":"Frankfurt","country":"Germany","iata":"FRA","pax":63189666,"lon":8.57,"lat":50.03},{"rank":22,"name":"Suvarnabhumi Airport","city":"Bang Phli","country":"Thailand","iata":"BKK","pax":62902183,"lon":100.75,"lat":13.68},{"rank":23,"name":"John F. Kennedy International Airport","city":"Queens","country":"United States","iata":"JFK","pax":62629455,"lon":-73.78,"lat":40.64},{"rank":24,"name":"Hong Kong International Airport","city":"Chek Lap Kok","country":"Hong Kong","iata":"HKG","pax":60992000,"lon":113.92,"lat":22.31},{"rank":25,"name":"Orlando International Airport","city":"Orlando","country":"United States","iata":"MCO","pax":57675573,"lon":-81.31,"lat":28.43},{"rank":26,"name":"Josep Tarradellas Barcelona–El Prat Airport","city":"Catalonia","country":"Spain","iata":"BCN","pax":57483036,"lon":2.08,"lat":41.3},{"rank":27,"name":"Chengdu Tianfu International Airport","city":"Jianyang","country":"China","iata":"TFU","pax":56686738,"lon":104.44,"lat":30.31},{"rank":28,"name":"Chhatrapati Shivaji Maharaj International Airport","city":"Santacruz-Sahar","country":"India","iata":"BOM","pax":55500000,"lon":72.87,"lat":19.09},{"rank":29,"name":"Miami International Airport","city":"Miami-Dade County","country":"United States","iata":"MIA","pax":55314661,"lon":-80.29,"lat":25.79},{"rank":30,"name":"Harry Reid International Airport","city":"Las Vegas","country":"United States","iata":"LAS","pax":54989185,"lon":-115.15,"lat":36.08}];
+var CITY = {"ATL":"Atlanta","DXB":"Dubai","HND":"Tokyo","DFW":"Dallas","PVG":"Shanghai","ORD":"Chicago","LHR":"London","IST":"Istanbul","CAN":"Guangzhou","DEN":"Denver","DEL":"Delhi","ICN":"Seoul","LAX":"Los Angeles","CDG":"Paris","PEK":"Beijing","SIN":"Singapore","AMS":"Amsterdam","MAD":"Madrid","SZX":"Shenzhen","KUL":"Kuala Lumpur","FRA":"Frankfurt","BKK":"Bangkok","JFK":"New York","HKG":"Hong Kong","MCO":"Orlando","BCN":"Barcelona","TFU":"Chengdu","BOM":"Mumbai","MIA":"Miami","LAS":"Las Vegas"};
+var W = 1080, H = 1350;
+var T_SWEEP0 = 0.2, T_SWEEP1 = 3.6, DUR = 1.0, T_DOTS = 3.5;
+var SCHED = [[0,"W"],[5.2,"W"],[6.4,"NA"],[10.6,"NA"],[11.8,"EU"],[15.8,"EU"],[17.0,"AS"],[21.0,"AS"],[22.2,"W"],[26,"W"]];
+var BOXES = {W:[-130,-40,152,72], NA:[-127,23,-66,52], EU:[-13,33,38,59], AS:[50,-3,148,47]};
+var DEK = {W:"Every line is an airline route.", NA:"North America", EU:"Europe", AS:"Asia"};
+var CAPS = [
+  {t0:6.6,t1:10.4,hub:"ATL",n:"106.3M",city:"Atlanta",pax:"passengers in 2025",sub:"The busiest airport on Earth"},
+  {t0:12.0,t1:15.6,hub:"IST",n:"337",city:"Istanbul",pax:"destinations, Sep 2025 to Aug 2026",sub:"The world's most connected airport, OAG Megahubs 2026",credit:"Destinations and ranking: OAG Megahubs 2026. Route lines: OpenFlights, 2014."},
+  {t0:17.2,t1:20.8,hub:"HND",n:"91.7M",city:"Tokyo Haneda",pax:"passengers in 2025",sub:"Yet 106 destinations, about a third of Istanbul's (OAG, 2026)",credit:"Passengers: Wikipedia, 2025. Destinations: OAG Megahubs 2026. Route lines: OpenFlights, 2014."}
+];
+var T_FIN = 22.4;
+var BASE_CREDIT = "Passengers: Wikipedia, 2025. Route lines: OpenFlights, 2014 schedules. Routes under 500 km hidden.";
+var byCode = {}; AIRPORTS.forEach(function(a){ byCode[a.iata] = a; });
+var maxP = d3.max(AIRPORTS, function(p){ return p.pax; }), total = d3.sum(AIRPORTS, function(p){ return p.pax; });
+var cv = document.getElementById("c"), ctx = cv.getContext("2d");
+var proj = d3.geoNaturalEarth1(), lineColor = d3.scaleSequential(d3.interpolateTurbo).domain([0,1]);
+var land = null, ROUTES = null, HUBS = null, G = {}, KF = {}, fans = {}, labCache = {};
+window.READY = false;
+var clamp = function(x){ return Math.max(0, Math.min(1, x)); };
+var easeOut = function(x){ x = clamp(x); return 1 - Math.pow(1-x, 3); };
+var easeIO = function(x){ x = clamp(x); return x<.5 ? 4*x*x*x : 1-Math.pow(-2*x+2,3)/2; };
+var easeBack = function(x){ x = clamp(x); var c = 1.7; return 1 + (c+1)*Math.pow(x-1,3) + c*Math.pow(x-1,2); };
+function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function keyframe(b){
+  var edge = []; for(var i=0;i<=20;i++){ var a=b[0]+(b[2]-b[0])*i/20, c=b[1]+(b[3]-b[1])*i/20; edge.push([a,b[1]],[a,b[3]],[b[0],c],[b[2],c]); }
+  var tmp = d3.geoNaturalEarth1().scale(100).translate([0,0]).center([0,0]);
+  var bb = d3.geoPath(tmp).bounds({type:"MultiPoint",coordinates:edge});
+  var sc = 100*Math.min(1060/(bb[1][0]-bb[0][0]), 700/(bb[1][1]-bb[0][1]));
+  return {s:sc, c:tmp.invert([(bb[0][0]+bb[1][0])/2,(bb[0][1]+bb[1][1])/2])};
+}
+function camAt(t){
+  var i = 0; while(i < SCHED.length-2 && SCHED[i+1][0] <= t) i++;
+  var a = SCHED[i], b = SCHED[i+1], ka = KF[a[1]], kb = KF[b[1]];
+  var u = a[1]===b[1] ? 0 : easeIO((t - a[0])/(b[0] - a[0]));
+  return {s:Math.exp(Math.log(ka.s)*(1-u)+Math.log(kb.s)*u), c:[ka.c[0]*(1-u)+kb.c[0]*u, ka.c[1]*(1-u)+kb.c[1]*u], hold:a[1]===b[1] ? a[1] : null, seg:i};
+}
+function setProj(cam){ proj.scale(cam.s).center(cam.c).translate([W/2,655]); }
+
+function prep(){
+  Object.keys(BOXES).forEach(function(k){ KF[k] = keyframe(BOXES[k]); });
+  var rand = rng(7), A = ROUTES.airports;
+  for(var w=1; w<=10; w++) G[w] = [];
+  ROUTES.pairs.forEach(function(p){
+    var a = [A[p[0]][1],A[p[0]][2]], b = [A[p[1]][1],A[p[1]][2]], w = p[2];
+    var key = clamp((Math.min(a[0],b[0])+130)/282)*0.88 + rand()*0.12, s = T_SWEEP0 + key*(T_SWEEP1-T_SWEEP0);
+    G[w].push({a:a,b:b,I:d3.geoInterpolate(a,b),s:s,e:s+DUR});
+  });
+  for(w=1; w<=10; w++) G[w].sort(function(x,y){ return x.e-y.e; });
+  ["ATL","IST","HND"].forEach(function(c){ var r2 = rng(c.charCodeAt(0)*31+c.charCodeAt(1)); fans[c] = HUBS[c].map(function(d){ return {d:d,off:r2()*0.35,I:d3.geoInterpolate([byCode[c].lon,byCode[c].lat],d)}; }); });
+}
+function partial(I, p){ var n = Math.max(2, Math.round(p*28)+1), o = []; for(var k=0;k<n;k++) o.push(I(p*k/(n-1))); return o; }
+
+function labelsFor(cam){
+  var key = cam.seg; if(labCache[key]) return labCache[key];
+  setProj(cam);
+  var f = cam.s/KF.W.s, r0 = 1.6*(1+0.3*(Math.sqrt(f)-1));
+  var pts = AIRPORTS.map(function(d){ var xy = proj([d.lon,d.lat]); return {d:d,x:xy[0],y:xy[1],r:(3+2.5*Math.sqrt(d.pax/maxP))*r0}; })
+    .filter(function(p){ return p.x>20 && p.x<W-20 && p.y>310 && p.y<1030; });
+  ctx.font = "600 22px Barlow";
+  var placed = [{x1:0,y1:0,x2:W,y2:300},{x1:0,y1:1040,x2:W,y2:H}];
+  pts.forEach(function(p){ placed.push({x1:p.x-p.r-1,y1:p.y-p.r-1,x2:p.x+p.r+1,y2:p.y+p.r+1}); });
+  var hit = function(a){ return placed.some(function(b){ return !(a.x2<b.x1||a.x1>b.x2||a.y2<b.y1||a.y1>b.y2); }); };
+  var labs = [];
+  pts.forEach(function(p){
+    var w = ctx.measureText(CITY[p.d.iata]).width + 4, g = p.r + 5;
+    [[g,0,"start"],[-g,0,"end"],[g,-12,"start"],[-g,-12,"end"],[g,12,"start"],[-g,12,"end"],[0,-g-6,"middle"],[0,g+16,"middle"]].some(function(c){
+      var x1 = c[2]==="start" ? p.x+c[0] : c[2]==="end" ? p.x+c[0]-w : p.x-w/2;
+      var r = {x1:x1,x2:x1+w,y1:p.y+c[1]-13,y2:p.y+c[1]+13};
+      if(r.x1<4||r.x2>W-4||hit(r)) return false;
+      placed.push(r); labs.push({iata:p.d.iata,x:p.x+c[0],y:p.y+c[1]+7,a:c[2]}); return true;
+    });
+  });
+  return labCache[key] = labs;
+}
+
+function renderFrame(t){
+  var cam = camAt(t); setProj(cam);
+  var f = cam.s/KF.W.s, zs = Math.sqrt(f), path = d3.geoPath(proj, ctx);
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  ctx.fillStyle = "#07090B"; ctx.fillRect(0,0,W,H);
+  ctx.beginPath(); path(land); ctx.fillStyle = "#141C20"; ctx.fill(); ctx.strokeStyle = "#28363B"; ctx.lineWidth = .5; ctx.stroke();
+
+  ctx.globalCompositeOperation = "lighter";
+  for(var w=1; w<=10; w++){
+    var tt = Math.log(w)/Math.log(10), col = lineColor(0.18+0.82*tt), al = Math.min(1.6,1+0.12*(f-1))*(0.07+0.3*tt)*0.72, lw = (0.4+0.2*w)*1.3*1.35*Math.min(zs,2.2);
+    var arr = G[w], n = 0, live = [];
+    ctx.beginPath();
+    for(var i=0; i<arr.length; i++){ var r = arr[i]; if(r.s > t) break; if(r.e <= t){ path({type:"LineString",coordinates:[r.a,r.b]}); } else live.push(r); }
+    ctx.strokeStyle = col; ctx.globalAlpha = Math.min(al,0.8); ctx.lineWidth = lw; ctx.stroke();
+    live.forEach(function(r){
+      var p = easeOut((t - r.s)/DUR); if(p <= 0) return;
+      ctx.strokeStyle = col; ctx.globalAlpha = Math.min(0.85, al*(1 + (1-p)*2.2)); ctx.lineWidth = lw;
+      ctx.beginPath(); path({type:"LineString",coordinates:partial(r.I,p)}); ctx.stroke();
+    });
+  }
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+
+  var cap = null; CAPS.forEach(function(c){ if(t >= c.t0 && t < c.t1) cap = c; });
+  var dim = 0, st = 0;
+  if(cap){ st = t - cap.t0; dim = 0.58*clamp(st/0.3)*clamp((cap.t1 - t)/0.3); }
+  if(dim > 0){ ctx.fillStyle = "rgba(7,9,11," + dim + ")"; ctx.fillRect(0,0,W,H); }
+  if(cap && cap.hub){
+    var a = byCode[cap.hub], fl = clamp((cap.t1 - t)/0.3);
+    ctx.globalCompositeOperation = "lighter"; ctx.strokeStyle = "#FFB23D"; ctx.lineWidth = 2.4; ctx.globalAlpha = 0.6*fl;
+    fans[cap.hub].forEach(function(q){ var p = easeOut((st - q.off)/0.5); if(p > 0){ ctx.beginPath(); path({type:"LineString",coordinates:partial(q.I,p)}); ctx.stroke(); } });
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  }
+  var g = ctx.createLinearGradient(0,0,0,300); g.addColorStop(0,"#07090B"); g.addColorStop(0.7,"#07090B"); g.addColorStop(1,"rgba(7,9,11,0)");
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,300);
+  g = ctx.createLinearGradient(0,H,0,1040); g.addColorStop(0,"#07090B"); g.addColorStop(0.72,"#07090B"); g.addColorStop(1,"rgba(7,9,11,0)");
+  ctx.fillStyle = g; ctx.fillRect(0,1040,W,H-1040);
+
+  var r0 = 1.6*(1+0.3*(zs-1));
+  AIRPORTS.slice().sort(function(x,y){ return y.pax - x.pax; }).forEach(function(d){
+    var s = easeBack((t - T_DOTS - (AIRPORTS.length - d.rank)*0.03)/0.3); if(s <= 0) return;
+    var xy = proj([d.lon,d.lat]), on = cap && cap.hub === d.iata, r = (3+2.5*Math.sqrt(d.pax/maxP))*r0*s*(on?1.5:1);
+    ctx.beginPath(); ctx.arc(xy[0],xy[1],r,0,6.2832); ctx.fillStyle = on ? "#FFB23D" : "#fff"; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = "#07090B"; ctx.stroke();
+  });
+  var la = 0;
+  if(cam.hold){ var seg = SCHED[cam.seg]; la = cam.hold==="W" ? 0 : clamp((t - seg[0] - 0.25)/0.5)*clamp((SCHED[cam.seg+1][0] - 0.1 - t)/0.4); }
+  if(la > 0){
+    var labs = labelsFor(cam); ctx.font = "600 22px Barlow"; ctx.lineJoin = "round"; ctx.globalAlpha = la * (dim>0 ? 1-0.5*dim : 1);
+    labs.forEach(function(l){ ctx.textAlign = l.a; ctx.lineWidth = 5; ctx.strokeStyle = "#07090B"; ctx.strokeText(CITY[l.iata], l.x, l.y); ctx.fillStyle = "#EDEFEA"; ctx.fillText(CITY[l.iata], l.x, l.y); });
+    ctx.globalAlpha = 1;
+  }
+
+  var keyNow = cam.hold || (function(){ var a = SCHED[cam.seg], b = SCHED[cam.seg+1]; return (t - a[0])/(b[0]-a[0]) < .5 ? a[1] : b[1]; })();
+  var dek = DEK[keyNow], de = document.getElementById("dek"); if(de.textContent !== dek) de.textContent = dek;
+  var el = document.getElementById("cap");
+  if(cap){
+    if(el.dataset.k !== cap.n){ el.dataset.k = cap.n; document.getElementById("capN").textContent = cap.n; document.getElementById("capCity").textContent = cap.city; document.getElementById("capPax").textContent = cap.pax; document.getElementById("capSub").textContent = cap.sub; }
+    el.style.opacity = Math.min(clamp(st/0.3), clamp((cap.t1 - t)/0.25));
+  } else el.style.opacity = 0;
+  var cr = cap && cap.credit ? cap.credit : BASE_CREDIT, ce = document.getElementById("credit"); if(ce.textContent !== cr) ce.textContent = cr;
+  var fin = document.getElementById("fin");
+  if(t >= T_FIN){
+    document.getElementById("finBig").textContent = (total/1e9*easeOut((t - T_FIN)/0.9)).toFixed(2) + " billion passengers";
+    document.getElementById("finP").textContent = "passed through these 30 airports in 2025";
+    fin.style.opacity = clamp((t - T_FIN)/0.25);
+  } else fin.style.opacity = 0;
+}
+window.renderFrame = renderFrame;
+
+Promise.all([
+  fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(function(r){ return r.json(); }),
+  fetch("./routes.json").then(function(r){ return r.json(); }),
+  fetch("./hubs.json").then(function(r){ return r.json(); }),
+  document.fonts.load("600 22px Barlow"), document.fonts.load("700 84px 'Barlow Condensed'"), document.fonts.load("500 30px Barlow")
+]).then(function(v){
+  land = topojson.feature(v[0], v[0].objects.countries); ROUTES = v[1]; HUBS = v[2];
+  prep(); renderFrame(0); window.READY = true;
+});
+</script>
+</body>
+</html>
