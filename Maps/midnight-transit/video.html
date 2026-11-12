@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="Frame renderer for the Midnight Transit video. Call window.renderFrame(seconds).">
+<title>Midnight Transit video frames</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<style>
+  html,body{margin:0;background:#05060B;}
+  canvas{display:block;width:1080px;height:1350px;}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1350"></canvas>
+<script>
+(function(){
+  "use strict";
+  var W = 1080, H = 1350;
+  var cv = document.getElementById("c"), ctx = cv.getContext("2d");
+  var BG = "#05060B", NIGHT = "#33D6FF", VENUE = "#FFB454", HUB = "#FF2E9A", INK = "#EAF3FF", SOFT = "#9FB0D9", FAINT = "#5E6C93";
+
+  var INTRO = 9, SCENE = 7, OUTRO = 6;
+  var ORDER = ["hongkong","barcelona","paris","newyork","chicago"];
+  var MODE = {
+    hongkong:{label:"NIGHT BUS", unit:"night-bus stops", sub:"Night routes trace both sides of the harbor."},
+    barcelona:{label:"NIGHT BUS", unit:"night-bus stops", sub:"The densest night network in the set."},
+    paris:{label:"NIGHT BUS", unit:"night-bus stops", sub:"Most night stops sit outside the city line."},
+    newyork:{label:"ALL-NIGHT SUBWAY", unit:"subway stations", sub:"The subway never closes."},
+    chicago:{label:"ALL-NIGHT SUBWAY", unit:"Red and Blue Line stations", sub:"Only two lines run all night."}
+  };
+  var TOTAL = INTRO + ORDER.length*SCENE + OUTRO;
+  var MAP = {x:40, y:250, w:1000, h:840};
+
+  function clamp(x,a,b){ return Math.max(a, Math.min(b, x)); }
+  function ease(x){ x = clamp(x,0,1); return x<.5 ? 4*x*x*x : 1 - Math.pow(-2*x+2,3)/2; }
+  function hav(a,b){
+    var R=6371000, p1=a[1]*Math.PI/180, p2=b[1]*Math.PI/180, dl=(b[0]-a[0])*Math.PI/180, dp=p2-p1;
+    var h=Math.sin(dp/2)*Math.sin(dp/2)+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)*Math.sin(dl/2);
+    return 2*R*Math.asin(Math.sqrt(h));
+  }
+  function fixWinding(geom){
+    var g = JSON.parse(JSON.stringify(geom));
+    if(d3.geoArea({type:"Feature",geometry:g}) > 2*Math.PI){
+      var rev = function(rs){ return rs.map(function(r){ return r.slice().reverse(); }); };
+      if(g.type==="Polygon") g.coordinates = rev(g.coordinates);
+      else if(g.type==="MultiPolygon") g.coordinates = g.coordinates.map(rev);
+    }
+    return g;
+  }
+  function fmt(n){ return n.toLocaleString("en-US"); }
+
+  var scenes = {};
+
+  function prep(key, c){
+    var pts = c.night.concat(c.venues).concat([[c.hub.lon,c.hub.lat]]);
+    var fc = {type:"FeatureCollection", features: pts.map(function(p){ return {type:"Feature",geometry:{type:"Point",coordinates:p}}; })};
+    var proj = d3.geoMercator().fitExtent([[MAP.x+30,MAP.y+30],[MAP.x+MAP.w-30,MAP.y+MAP.h-30]], fc);
+    var gen = d3.geoPath(proj);
+    var hub = proj([c.hub.lon,c.hub.lat]);
+    var s = {
+      key:key, name:c.name, hub:hub, hubName:c.hub.name,
+      boundary: c.boundary ? new Path2D(gen(fixWinding(c.boundary))) : null,
+      water: (c.water||[]).map(function(r){ return new Path2D(gen(fixWinding({type:"Polygon",coordinates:[r]}))); }),
+      coast: (c.coastline||[]).map(function(l){ return new Path2D(gen({type:"LineString",coordinates:l})); })
+    };
+    var nightPts = c.night.map(function(p){ var q=proj(p); return {x:q[0],y:q[1],d:Math.hypot(q[0]-hub[0],q[1]-hub[1])}; });
+    nightPts.sort(function(a,b){ return a.d-b.d; });
+    nightPts.forEach(function(p,i){ p.r = i/Math.max(1,nightPts.length-1); });
+    s.night = nightPts;
+    var q0 = proj([c.hub.lon,c.hub.lat]), q1 = proj([c.hub.lon + 250/(111320*Math.cos(c.hub.lat*Math.PI/180)), c.hub.lat]);
+    s.ring = Math.max(8, Math.abs(q1[0]-q0[0]));
+    var nearCount = 0;
+    s.venues = c.venues.map(function(p,i){
+      var q = proj(p), near = c.night.some(function(n){ return Math.abs(n[0]-p[0])<0.005 && Math.abs(n[1]-p[1])<0.004 && hav(p,n)<=250; });
+      if(near) nearCount++;
+      var h = Math.abs(Math.sin(i*12.9898)*43758.5453); h = h - Math.floor(h);
+      return {x:q[0],y:q[1],near:near,r:h};
+    });
+    s.nearCount = nearCount; s.venueCount = c.venues.length; s.nightCount = c.night.length;
+    s.share = Math.round(100*nearCount/c.venues.length);
+    scenes[key] = s;
+  }
+
+  function text(str,x,y,font,color,align,alpha){
+    ctx.save(); ctx.globalAlpha = alpha==null?1:alpha; ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align||"left"; ctx.textBaseline = "alphabetic";
+    ctx.fillText(str,x,y); ctx.restore();
+  }
+  function wrap(str,x,y,maxW,lh,font,color,alpha){
+    ctx.save(); ctx.font = font;
+    var words = str.split(" "), line = "", yy = y;
+    words.forEach(function(w){
+      var t = line ? line+" "+w : w;
+      if(ctx.measureText(t).width > maxW && line){ text(line,x,yy,font,color,"left",alpha); line = w; yy += lh; } else line = t;
+    });
+    text(line,x,yy,font,color,"left",alpha); ctx.restore();
+    return yy;
+  }
+  function footer(alpha){
+    text("Data: OpenStreetMap contributors via Overpass and Nominatim", 40, H-16, "400 18px 'IBM Plex Mono'", FAINT, "left", alpha);
+  }
+  function clock(p, x, y, alpha){
+    var mins = Math.round(p*300), hh = Math.floor(mins/60), mm = mins%60;
+    var s = (hh<10?"0":"")+hh+":"+(mm<10?"0":"")+mm;
+    text(s, x, y, "600 120px 'IBM Plex Mono'", INK, "left", alpha);
+    text("LOCAL TIME", x+2, y+34, "500 20px 'IBM Plex Mono'", FAINT, "left", alpha);
+  }
+
+  function dot(x,y,r,color,alpha){
+    ctx.save(); ctx.fillStyle = color; ctx.globalAlpha = alpha*0.18; ctx.beginPath(); ctx.arc(x,y,r*2.4,0,6.283); ctx.fill();
+    ctx.globalAlpha = alpha; ctx.beginPath(); ctx.arc(x,y,r,0,6.283); ctx.fill(); ctx.restore();
+  }
+  function ringAt(x,y,r,color,alpha,prog){
+    ctx.save(); ctx.strokeStyle = color; ctx.globalAlpha = alpha; ctx.lineWidth = 2.5; ctx.setLineDash([9,9]);
+    ctx.beginPath(); ctx.arc(x,y,r,-Math.PI/2,-Math.PI/2+6.283*prog); ctx.stroke(); ctx.restore();
+  }
+  function drawIntro(t){
+    if(t < 3.5){
+      var o = 1-ease((t-3.1)/0.4), a = Math.min(1, 0.35+ease(t/0.5));
+      var pp = ease(t/3.2), ps = scenes.paris;
+      drawLayers(ps, o, pp, 0);
+      ctx.save(); ctx.globalAlpha = o; ctx.strokeStyle = HUB; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ps.hub[0],ps.hub[1],11,0,6.283); ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.font = "600 24px 'IBM Plex Mono'"; ctx.lineWidth = 6; ctx.strokeStyle = BG; ctx.lineJoin = "round"; ctx.globalAlpha = o;
+      ctx.strokeText(ps.hubName, ps.hub[0]+22, ps.hub[1]+8); ctx.fillStyle = INK; ctx.fillText(ps.hubName, ps.hub[0]+22, ps.hub[1]+8); ctx.restore();
+      text("MIDNIGHT TO 5 A.M.", 60, 80, "500 24px 'IBM Plex Mono'", NIGHT, "left", o);
+      wrap("What is still running at 3 a.m.?", 60, 160, 980, 72, "800 58px Sora", INK, o);
+      wrap("Night buses, all-night subways and 24-hour venues in five cities.", 560, 1160, 460, 38, "500 28px Sora", SOFT, o);
+      clock(pp, 60, 1230, o);
+      footer(o);
+      return;
+    }
+    var u = t-3.5, o2 = 1-ease((u-(INTRO-3.5-0.4))/0.4);
+    function r(s0,d){ return Math.min(ease((u-s0)/(d||0.6)), o2); }
+    text("WHAT THIS MEASURES", 60, 150, "500 26px 'IBM Plex Mono'", NIGHT, "left", r(0));
+    wrap("Can you still reach an all-night venue by night transit?", 60, 270, 960, 76, "800 64px Sora", INK, r(0));
+
+    var ax=270, ay=720, bx=780, by=720, R=120;
+    ringAt(ax,ay,R,VENUE,r(0.8),clamp((u-0.8)/1.0,0,1));
+    dot(ax,ay,11,VENUE,r(0.8));
+    dot(ax+60,ay-52,9,NIGHT,r(1.8));
+    text("COUNTS", ax, ay-R-26, "600 24px 'IBM Plex Mono'", INK, "center", r(2.4));
+    text("250 M, ABOUT A 3-MINUTE WALK", ax, ay+R+42, "500 20px 'IBM Plex Mono'", SOFT, "center", r(1.8));
+
+    ringAt(bx,by,R,FAINT,r(2.4),clamp((u-2.4)/1.0,0,1));
+    dot(bx,by,11,VENUE,r(2.4)*0.55);
+    dot(bx+230,by-140,9,NIGHT,r(2.6));
+    text("DOES NOT COUNT", bx, by-R-26, "600 24px 'IBM Plex Mono'", FAINT, "center", r(3.0));
+    text("NIGHT STOP IS TOO FAR", bx, by+R+42, "500 20px 'IBM Plex Mono'", FAINT, "center", r(3.0));
+
+    dot(80,968,9,NIGHT,r(3.2));
+    text("NIGHT STOP", 110, 976, "600 24px 'IBM Plex Mono'", NIGHT, "left", r(3.2));
+    text("A night-bus stop, or a subway station open all night.", 110, 1018, "400 28px Sora", SOFT, "left", r(3.2));
+    dot(80,1088,9,VENUE,r(3.5));
+    text("24/7 VENUE", 110, 1096, "600 24px 'IBM Plex Mono'", VENUE, "left", r(3.5));
+    text("A place tagged open 24 hours. Up to 300 sampled per city.", 110, 1138, "400 28px Sora", SOFT, "left", r(3.5));
+
+    text("SCORE", 60, 1222, "600 24px 'IBM Plex Mono'", INK, "left", r(3.9));
+    text("Share of venues with a night stop within 250 m", 60, 1264, "700 32px Sora", INK, "left", r(3.9));
+    footer(r(1));
+  }
+
+  function drawLayers(s,g,p,phase2){
+    ctx.save(); ctx.beginPath(); ctx.rect(MAP.x,MAP.y,MAP.w,MAP.h); ctx.clip();
+    ctx.globalAlpha = g*0.9; ctx.fillStyle = "rgba(40,110,190,0.30)";
+    s.water.forEach(function(w){ ctx.fill(w); });
+    ctx.strokeStyle = "rgba(80,150,220,0.55)"; ctx.lineWidth = 1.2;
+    s.coast.forEach(function(l){ ctx.stroke(l); });
+    if(s.boundary){ ctx.strokeStyle = "rgba(130,190,255,0.55)"; ctx.lineWidth = 1.6; ctx.stroke(s.boundary); }
+
+    ctx.globalCompositeOperation = "lighter";
+    s.venues.forEach(function(v){
+      var a = clamp((p*1.2 - v.r)/0.15,0,1);
+      if(a<=0) return;
+      var dim = v.near ? 1 : 1-0.7*phase2;
+      ctx.globalAlpha = g*a*dim*0.95; ctx.fillStyle = VENUE;
+      ctx.beginPath(); ctx.arc(v.x,v.y,(v.near?4.2:3.4)*(1+1.5*(1-a)),0,6.283); ctx.fill();
+    });
+    s.night.forEach(function(n){
+      var a = clamp((p*1.15 - n.r)/0.12,0,1);
+      if(a<=0) return;
+      var rr = 3.6*(1+1.8*(1-a));
+      ctx.globalAlpha = g*a*0.07; ctx.fillStyle = NIGHT; ctx.beginPath(); ctx.arc(n.x,n.y,rr*2.6,0,6.283); ctx.fill();
+      ctx.globalAlpha = g*a*0.6; ctx.beginPath(); ctx.arc(n.x,n.y,rr,0,6.283); ctx.fill();
+    });
+    if(phase2>0){
+      ctx.globalCompositeOperation = "source-over"; ctx.strokeStyle = VENUE; ctx.lineWidth = 1.3;
+      s.venues.forEach(function(v){ if(!v.near) return; ctx.globalAlpha = g*phase2*0.55; ctx.beginPath(); ctx.arc(v.x,v.y,s.ring,0,6.283); ctx.stroke(); });
+    }
+    ctx.restore();
+  }
+
+  function drawScene(key, t){
+    var s = scenes[key], m = MODE[key];
+    var fadeIn = ease(t/0.5), fadeOut = 1-ease((t-(SCENE-0.4))/0.4), g = Math.min(fadeIn,fadeOut);
+    var p = ease((t-1.0)/4.0);
+    var phase2 = ease((t-5.0)/0.6);
+
+    drawLayers(s,g,p,phase2);
+
+    var pulse = (t*0.9)%1;
+    ctx.save(); ctx.globalAlpha = g; ctx.strokeStyle = HUB; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(s.hub[0],s.hub[1],11,0,6.283); ctx.stroke();
+    ctx.globalAlpha = g*(1-pulse)*0.8; ctx.beginPath(); ctx.arc(s.hub[0],s.hub[1],11+pulse*36,0,6.283); ctx.stroke(); ctx.restore();
+    var tx = s.hub[0]+22 > W-300 ? s.hub[0]-22 : s.hub[0]+22, al = tx < s.hub[0] ? "right" : "left";
+    ctx.save(); ctx.font = "600 24px 'IBM Plex Mono'"; ctx.lineWidth = 6; ctx.strokeStyle = BG; ctx.lineJoin = "round"; ctx.textAlign = al; ctx.globalAlpha = g;
+    ctx.strokeText(s.hubName, tx, s.hub[1]+8); ctx.fillStyle = INK; ctx.fillText(s.hubName, tx, s.hub[1]+8); ctx.restore();
+
+    text(m.label, 60, 90, "500 24px 'IBM Plex Mono'", NIGHT, "left", g);
+    text(s.name, 60, 180, "800 88px Sora", INK, "left", g);
+    text(m.sub, 60, 226, "500 28px Sora", SOFT, "left", g);
+
+    dot(770,72,6,NIGHT,g); text("NIGHT STOP", 790, 79, "500 20px 'IBM Plex Mono'", SOFT, "left", g);
+    dot(770,110,6,VENUE,g); text("24/7 VENUE", 790, 117, "500 20px 'IBM Plex Mono'", SOFT, "left", g);
+    if(phase2>0){
+      ctx.save(); ctx.strokeStyle = VENUE; ctx.globalAlpha = g*phase2*0.7; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(770,148,8,0,6.283); ctx.stroke(); ctx.restore();
+      text("250 M, 3 MIN WALK", 790, 155, "500 20px 'IBM Plex Mono'", SOFT, "left", g*phase2);
+    }
+
+    clock(p, 60, 1230, g);
+
+    var n1 = Math.round(s.nightCount*p), v1 = Math.round(s.venueCount*clamp(p*1.2,0,1));
+    text(fmt(n1), 560, 1170, "700 64px Sora", NIGHT, "left", g);
+    text(m.unit.toUpperCase(), 560, 1202, "500 20px 'IBM Plex Mono'", SOFT, "left", g);
+    text(fmt(v1), 560, 1268, "700 64px Sora", VENUE, "left", g);
+    text("24/7 VENUES IN SAMPLE", 560, 1300, "500 20px 'IBM Plex Mono'", SOFT, "left", g);
+
+    if(phase2>0){
+      var top = MAP.y+MAP.h-190;
+      ctx.save(); ctx.globalAlpha = g*phase2; ctx.fillStyle = "rgba(5,6,11,0.9)";
+      ctx.fillRect(MAP.x, top, MAP.w, 190);
+      ctx.strokeStyle = "rgba(130,190,255,0.35)"; ctx.lineWidth = 1.5; ctx.strokeRect(MAP.x, top, MAP.w, 190); ctx.restore();
+      text(s.share+"%", MAP.x+30, top+135, "800 120px Sora", VENUE, "left", g*phase2);
+      wrap("of sampled 24/7 venues have a night stop within 250 m, a 3-minute walk. That is "+s.nearCount+" of "+s.venueCount+".", MAP.x+330, top+70, 640, 38, "500 30px Sora", INK, g*phase2);
+    }
+    footer(g);
+  }
+
+  function drawOutro(t){
+    var a = ease(t/0.6), out = 1-ease((t-(OUTRO-0.5))/0.5), g = Math.min(a,out);
+    wrap("In Hong Kong, 81% of sampled 24/7 venues are within a 3-minute walk of a night stop.", 60, 150, 960, 74, "800 62px Sora", INK, g);
+    var rows = ORDER.map(function(k){ return scenes[k]; }).sort(function(x,y){ return y.share-x.share; });
+    text("SHARE OF 24/7 VENUES WITHIN 250 M OF A NIGHT STOP", 60, 470, "500 22px 'IBM Plex Mono'", NIGHT, "left", g);
+    var y0 = 540, bw = 520;
+    rows.forEach(function(s,i){
+      var gr = ease((t-0.6-i*0.25)/0.9), y = y0+i*130;
+      text(s.name.toUpperCase(), 60, y-14, "500 24px 'IBM Plex Mono'", SOFT, "left", g);
+      ctx.save(); ctx.globalAlpha = g*0.25; ctx.fillStyle = NIGHT; ctx.fillRect(60,y,bw,40); ctx.restore();
+      ctx.save(); ctx.globalAlpha = g; ctx.fillStyle = NIGHT; ctx.fillRect(60,y,bw*s.share/100*gr,40); ctx.restore();
+      text(Math.round(s.share*gr)+"%", 60+bw+30, y+36, "700 54px Sora", INK, "left", g);
+    });
+    wrap("Night stop: a night-bus stop (Hong Kong, Barcelona, Paris) or an all-night subway station (New York; Chicago Red and Blue Lines only). Up to 300 OSM-tagged venues per city, 250 m measured in a straight line. London and Berlin are left out because too few of their night stops are tagged in OSM.", 60, 1160, 960, 32, "400 22px 'IBM Plex Mono'", FAINT, g);
+    footer(g);
+  }
+
+  window.renderFrame = function(t){
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+    ctx.fillStyle = BG; ctx.fillRect(0,0,W,H);
+    if(t < INTRO) drawIntro(t);
+    else if(t < INTRO + ORDER.length*SCENE){
+      var i = Math.floor((t-INTRO)/SCENE); drawScene(ORDER[i], t-INTRO-i*SCENE);
+    } else drawOutro(t-INTRO-ORDER.length*SCENE);
+  };
+  window.TOTAL = TOTAL;
+  window.ready = fetch("data/cities.json").then(function(r){ return r.json(); })
+    .then(function(d){ ORDER.forEach(function(k){ prep(k,d[k]); }); return document.fonts.ready; })
+    .then(function(){ return Promise.all(["800 88px Sora","700 64px Sora","500 28px Sora","600 120px 'IBM Plex Mono'","500 24px 'IBM Plex Mono'","400 22px 'IBM Plex Mono'"].map(function(f){ return document.fonts.load(f); })); });
+  if(location.hash==="#play") window.ready.then(function(){ cv.style.cssText="width:auto;height:100vh;margin:0 auto"; var t0=performance.now(); (function loop(now){ window.renderFrame(((now-t0)/1000)%TOTAL); requestAnimationFrame(loop); })(t0); });
+})();
+</script>
+</body>
+</html>
