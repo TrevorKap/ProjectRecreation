@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NYC's Ten Busiest Subway Stops</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<style>
+  :root{
+    --bg:#0a0d12; --panel:rgba(12,16,22,.78); --line:rgba(255,255,255,.09);
+    --text:#e8edf3; --muted:#8b97a6; --accent:#ffffff;
+    --display:'Sora',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; overflow:hidden; background:var(--bg); color:var(--text); font-family:var(--display); }
+  #map{ position:fixed; inset:0; }
+  .panel{ position:fixed; background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:0 10px 40px rgba(0,0,0,.45); }
+
+  #rank{ top:16px; left:16px; width:372px; max-height:calc(100% - 32px); display:flex; flex-direction:column; }
+  #rank header{ padding:18px 18px 12px; border-bottom:1px solid var(--line); }
+  .kicker{ font:500 10.5px var(--mono); letter-spacing:.18em; text-transform:uppercase; color:var(--muted); }
+  h1{ margin:6px 0 8px; font-size:22px; line-height:1.15; font-weight:700; letter-spacing:-.01em; }
+  .sub{ margin:0; font:400 12px/1.5 var(--mono); color:var(--muted); }
+  .sub b{ color:var(--text); font-weight:600; }
+  #list{ list-style:none; margin:0; padding:6px; overflow-y:auto; }
+  #list li{ display:grid; grid-template-columns:30px 1fr auto; gap:2px 10px; align-items:center; padding:9px 10px; border-radius:10px; cursor:pointer; position:relative; }
+  #list li:hover{ background:rgba(255,255,255,.05); }
+  #list li.on{ background:rgba(255,255,255,.09); }
+  .n{ grid-row:1 / span 3; width:30px; height:30px; border-radius:50%; border:2px solid #fff; background:#0b0e13;
+    display:grid; place-items:center; font:700 13px var(--display); }
+  .nm{ font-weight:600; font-size:13.5px; line-height:1.25; }
+  .rd{ font:500 13px var(--mono); text-align:right; }
+  .rd small{ color:var(--muted); font-size:10px; margin-left:1px; }
+  .bar{ grid-column:2 / span 2; height:3px; border-radius:2px; background:rgba(255,255,255,.08); overflow:hidden; }
+  .bar i{ display:block; height:100%; background:linear-gradient(90deg,#5b6b80,#fff); border-radius:2px; }
+  .bl{ grid-column:2 / span 2; display:flex; flex-wrap:wrap; gap:3px; }
+  .b{ display:inline-grid; place-items:center; width:19px; height:19px; border-radius:50%; font:700 11px/1 'Helvetica Neue',Arial,sans-serif; color:#fff; }
+  .b.dk{ color:#000; }
+
+  #card{ left:16px; bottom:16px; width:372px; padding:14px 18px; display:none; }
+  #card h2{ margin:0 0 4px; font-size:15px; font-weight:700; }
+  #card p{ margin:0; font:400 12px/1.55 var(--mono); color:var(--muted); }
+  #card p b{ color:var(--text); font-weight:600; }
+
+  #ctl{ top:16px; right:16px; display:flex; gap:4px; padding:5px; }
+  #ctl button{ font:500 11.5px var(--mono); letter-spacing:.04em; color:var(--text); background:transparent; border:0; border-radius:9px; padding:8px 12px; cursor:pointer; }
+  #ctl button:hover{ background:rgba(255,255,255,.09); }
+
+  #legend{ right:16px; bottom:16px; padding:12px 14px; max-width:250px; }
+  #legend .kicker{ margin-bottom:8px; }
+  .lg{ display:flex; flex-wrap:wrap; gap:6px 12px; }
+  .lg span{ display:inline-flex; align-items:center; gap:5px; font:500 11px var(--mono); color:var(--muted); }
+  .lg i{ width:16px; height:4px; border-radius:2px; }
+  #src{ margin-top:10px; font:400 10px/1.5 var(--mono); color:#6c7787; }
+  #src a{ color:#8b97a6; }
+
+  #banner{ position:fixed; inset:0; display:none; place-items:center; z-index:9; background:rgba(10,13,18,.92); }
+  #banner div{ max-width:460px; padding:24px; text-align:center; font:400 13px/1.6 var(--mono); color:var(--muted); }
+  #banner h3{ margin:0 0 8px; font:700 17px var(--display); color:var(--text); }
+
+  .mapboxgl-ctrl-bottom-left,.mapboxgl-ctrl-bottom-right{ opacity:.55; }
+  @media (max-width:760px){
+    #rank{ top:auto; bottom:0; left:0; right:0; width:auto; max-height:46%; border-radius:14px 14px 0 0; }
+    #card,#legend{ display:none !important; }
+    #ctl{ top:10px; right:10px; }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<aside id="rank" class="panel">
+  <header>
+    <div class="kicker">MTA · New York City · 2025</div>
+    <h1>The ten busiest subway stops</h1>
+    <p class="sub" id="sub">Loading…</p>
+  </header>
+  <ol id="list"></ol>
+</aside>
+
+<div id="card" class="panel"></div>
+
+<div id="ctl" class="panel">
+  <button id="fitAll">All ten</button>
+  <button id="fitMid">Midtown</button>
+  <button id="dayLink" onclick="location.href='day.html'">Times Sq by hour</button>
+</div>
+
+<aside id="legend" class="panel">
+  <div class="kicker">Lines · MTA colors</div>
+  <div class="lg" id="lg"></div>
+  <div id="src">Entries summed for 2025 from MTA Subway Hourly Ridership, by station complex — <a href="https://data.ny.gov/d/5wq4-mkjj" target="_blank" rel="noopener">data.ny.gov</a>. Line geometry: <a href="https://data.ny.gov/d/s692-irgq" target="_blank" rel="noopener">MTA Subway Lines</a>. MTA counts Penn Station as two complexes (A·C·E and 1·2·3), so each ranks separately.</div>
+</aside>
+
+<div id="banner"><div><h3>Add a Mapbox token to see the map</h3><p id="bannerMsg"></p></div></div>
+
+<script>
+(function(){
+  // official MTA route colors
+  var COLOR = {"1":"#EE352E","2":"#EE352E","3":"#EE352E","4":"#00933C","5":"#00933C","6":"#00933C","7":"#B933AD",
+    A:"#0039A6",C:"#0039A6",E:"#0039A6",B:"#FF6319",D:"#FF6319",F:"#FF6319",M:"#FF6319",G:"#6CBE45",
+    J:"#996633",Z:"#996633",L:"#A7A9AC",N:"#FCCC0A",Q:"#FCCC0A",R:"#FCCC0A",W:"#FCCC0A",S:"#808183"};
+  var DARK_TEXT = {N:1,Q:1,R:1,W:1};
+  var LEGEND = [["1 2 3","#EE352E"],["4 5 6","#00933C"],["7","#B933AD"],["A C E","#0039A6"],["B D F M","#FF6319"],
+    ["G","#6CBE45"],["J Z","#996633"],["L","#A7A9AC"],["N Q R W","#FCCC0A"],["S","#808183"]];
+  var SHORT = {"611":"Times Sq-42 St / Port Authority","616":"Jackson Hts-Roosevelt Av"};
+
+  var $ = function(id){ return document.getElementById(id); };
+  var fmtM = function(n){ return (n/1e6).toFixed(1); };
+  var bullets = function(routes){
+    return routes.map(function(r){ return '<span class="b'+(DARK_TEXT[r]?' dk':'')+'" style="background:'+COLOR[r]+'">'+r+'</span>'; }).join("");
+  };
+
+  $("lg").innerHTML = LEGEND.map(function(l){ return '<span><i style="background:'+l[1]+'"></i>'+l[0]+'</span>'; }).join("");
+
+  function banner(msg){ $("bannerMsg").textContent = msg; $("banner").style.display = "grid"; }
+  function parseEnv(t){ var o={}; t.split(/\r?\n/).forEach(function(l){ l=l.trim(); var i=l.indexOf("="); if(l&&l[0]!=="#"&&i>0) o[l.slice(0,i).trim()]=l.slice(i+1).trim().replace(/^["']|["']$/g,""); }); return o; }
+
+  Promise.all([
+    fetch("data/stations.geojson").then(function(r){ return r.json(); }),
+    fetch("data/lines.geojson").then(function(r){ return r.json(); }),
+    fetch("../.env",{cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error(".env not found ("+r.status+")"); return r.text(); })
+  ]).then(function(a){
+    var token = parseEnv(a[2]).MAPBOX_TOKEN;
+    if(!token || token.indexOf("YOUR_TOKEN_HERE")!==-1) throw new Error("MAPBOX_TOKEN in .env is missing or still the placeholder.");
+    start(a[0], a[1], token);
+  }).catch(function(e){ banner("Serve this folder over http (python serve.py in the project root) and make sure ../.env has MAPBOX_TOKEN. "+e.message); });
+
+  function start(stations, lines, token){
+    var all = stations.features;                       // already sorted by 2025 entries
+    var top = all.slice(0,10), max = top[0].properties.riders;
+    var total = all.reduce(function(s,f){ return s+f.properties.riders; },0);
+    var topSum = top.reduce(function(s,f){ return s+f.properties.riders; },0);
+
+    // display names + marker scale (0.75–1 by share of #1)
+    var nameCount = {};
+    top.forEach(function(f){ nameCount[f.properties.name]=(nameCount[f.properties.name]||0)+1; });
+    all.forEach(function(f){
+      var p=f.properties;
+      p.label = SHORT[p.id] || p.name;
+      if(nameCount[p.name]>1) p.label += " · " + p.routes.join("");
+      p.f = 0.75 + 0.25*(p.riders/max);
+    });
+
+    $("sub").innerHTML = "Together they took <b>"+fmtM(topSum)+"M</b> entries in 2025 — <b>"+Math.round(100*topSum/total)+"%</b> of all "+all.length+" station complexes combined.";
+    $("list").innerHTML = top.map(function(f){
+      var p=f.properties;
+      return '<li data-r="'+p.rank+'"><div class="n">'+p.rank+'</div><div class="nm">'+p.label+'</div>'+
+        '<div class="rd">'+fmtM(p.riders)+'<small>M</small></div><div class="bl">'+bullets(p.routes)+'</div>'+
+        '<div class="bar"><i style="width:'+(100*p.riders/max)+'%"></i></div></li>';
+    }).join("");
+
+    mapboxgl.accessToken = token;
+    var map = new mapboxgl.Map({ container:"map", style:"mapbox://styles/mapbox/dark-v11", center:[-73.95,40.74], zoom:10, attributionControl:true });
+    new ResizeObserver(function(){ map.resize(); }).observe($("map"));
+
+    var pad = function(){ return window.innerWidth>760 ? {top:70,bottom:60,left:420,right:60} : {top:60,bottom:window.innerHeight*0.5,left:30,right:30}; };
+    var fit = function(fs){
+      var b = new mapboxgl.LngLatBounds();
+      fs.forEach(function(f){ b.extend(f.geometry.coordinates); });
+      map.fitBounds(b,{padding:pad(),duration:1400,maxZoom:14.2});
+    };
+    $("fitAll").onclick = function(){ select(null); fit(top); };
+    $("fitMid").onclick = function(){ select(null); fit(top.filter(function(f){ return f.geometry.coordinates[0] < -73.95; })); };
+
+    var sel = null, raf = 0;
+    var svcColor = ["match",["get","service"]];
+    Object.keys(COLOR).forEach(function(k){ svcColor.push(k, COLOR[k]); });
+    svcColor.push("#808183");
+    var lineW = ["interpolate",["linear"],["zoom"],9,1.4,12,2.6,15,5];
+
+    map.on("style.load", function(){
+      // --- keep the basemap strictly background ---
+      map.getStyle().layers.forEach(function(l){
+        if(l.type==="symbol"){
+          if(/place|settlement|neighborhood|water|state|country/.test(l.id)){ map.setPaintProperty(l.id,"text-opacity",0.5); }
+          else map.setLayoutProperty(l.id,"visibility","none");
+        } else if(/road|bridge|tunnel|aeroway|admin/.test(l.id) && l.type==="line"){
+          map.setPaintProperty(l.id,"line-opacity",0.3);
+        } else if(l.type==="fill" && /landuse|park|land-structure|building/.test(l.id)){
+          map.setPaintProperty(l.id,"fill-opacity",0.4);
+        }
+      });
+
+      map.addSource("lines",{type:"geojson",data:lines});
+      map.addSource("stations",{type:"geojson",data:stations});
+
+      map.addLayer({id:"lines-glow",type:"line",source:"lines",layout:{"line-cap":"round","line-join":"round"},
+        paint:{"line-color":svcColor,"line-width":["interpolate",["linear"],["zoom"],9,4,15,12],"line-blur":5,"line-opacity":0.2}});
+      map.addLayer({id:"lines",type:"line",source:"lines",layout:{"line-cap":"round","line-join":"round","line-sort-key":0},
+        paint:{"line-color":svcColor,"line-width":lineW,"line-opacity":0.62}});
+
+      map.addLayer({id:"ctx",type:"circle",source:"stations",filter:[">",["get","rank"],10],
+        paint:{"circle-color":"#cfd8e3","circle-opacity":0.5,
+          "circle-radius":["interpolate",["linear"],["zoom"],9,["*",0.35,["sqrt",["/",["get","riders"],1e6]]],14,["*",1.3,["sqrt",["/",["get","riders"],1e6]]]]}});
+
+      var R = function(a,b,c){ return ["interpolate",["linear"],["zoom"],9,["*",["get","f"],a],12,["*",["get","f"],b],15,["*",["get","f"],c]]; };
+      map.addLayer({id:"top-glow",type:"circle",source:"stations",filter:["<=",["get","rank"],10],
+        paint:{"circle-color":"#ffffff","circle-opacity":0.14,"circle-blur":0.8,"circle-radius":R(16,24,34)}});
+      map.addLayer({id:"top",type:"circle",source:"stations",filter:["<=",["get","rank"],10],
+        paint:{"circle-color":"#0b0e13","circle-opacity":0.94,"circle-stroke-color":"#fff","circle-stroke-width":2,"circle-radius":R(8.5,13,19)}});
+      map.addLayer({id:"sel-ring",type:"circle",source:"stations",filter:["==",["get","rank"],-1],
+        paint:{"circle-color":"rgba(0,0,0,0)","circle-stroke-color":"#fff","circle-stroke-width":2,"circle-radius":20,"circle-stroke-opacity":0}});
+      map.addLayer({id:"top-rank",type:"symbol",source:"stations",filter:["<=",["get","rank"],10],
+        layout:{"text-field":["to-string",["get","rank"]],"text-font":["DIN Pro Bold","Arial Unicode MS Bold"],
+          "text-size":["interpolate",["linear"],["zoom"],9,10,14,16],"text-allow-overlap":true,"text-ignore-placement":true},
+        paint:{"text-color":"#fff"}});
+      map.addLayer({id:"top-names",type:"symbol",source:"stations",minzoom:12.3,filter:["<=",["get","rank"],10],
+        layout:{"text-field":["get","label"],"text-font":["DIN Pro Medium","Arial Unicode MS Regular"],"text-size":12.5,
+          "text-variable-anchor":["left","right","top","bottom"],"text-radial-offset":1.9,"text-letter-spacing":0.02,"text-max-width":11},
+        paint:{"text-color":"#e8edf3","text-halo-color":"#0a0d12","text-halo-width":1.6}});
+
+      fit(top);
+    });
+
+    // --- selection: focus station, dim lines that don't serve it, pulse a ring ---
+    function select(rank){
+      sel = rank;
+      Array.prototype.forEach.call(document.querySelectorAll("#list li"),function(li){ li.classList.toggle("on", +li.dataset.r===rank); });
+      var f = rank && top[rank-1], p = f && f.properties;
+      var inSel = p ? ["in",["get","service"],["literal",p.routes]] : true;
+      map.setPaintProperty("lines","line-opacity", p ? ["case",inSel,0.95,0.1] : 0.62);
+      map.setPaintProperty("lines-glow","line-opacity", p ? ["case",inSel,0.35,0.02] : 0.2);
+      map.setLayoutProperty("lines","line-sort-key", p ? ["case",inSel,1,0] : 0);
+      map.setFilter("sel-ring",["==",["get","rank"], rank||-1]);
+      var card = $("card");
+      if(!p){ card.style.display="none"; cancelAnimationFrame(raf); return; }
+      card.innerHTML = '<h2>#'+p.rank+' · '+p.label+'</h2><p><b>'+p.riders.toLocaleString()+'</b> entries in 2025 · ~<b>'+
+        Math.round(p.riders/365/1000)+'K</b> a day<br>'+p.borough+' · '+p.routes.length+' route'+(p.routes.length>1?'s':'')+'</p><div class="bl" style="margin-top:8px">'+bullets(p.routes)+'</div>';
+      card.style.display="block";
+      map.flyTo({center:f.geometry.coordinates, zoom:Math.max(map.getZoom(),13.6), duration:1400, padding:pad()});
+      cancelAnimationFrame(raf);
+      (function pulse(t){
+        var ph = (t%1600)/1600, z = map.getZoom();
+        var base = (z<12 ? 10+(z-9)*1.3 : 14+(z-12)*2)*p.f;
+        map.setPaintProperty("sel-ring","circle-radius", base + ph*18);
+        map.setPaintProperty("sel-ring","circle-stroke-opacity", 0.9*(1-ph));
+        raf = requestAnimationFrame(pulse);
+      })(0);
+    }
+    $("list").addEventListener("click",function(e){ var li=e.target.closest("li"); if(li) select(+li.dataset.r===sel ? null : +li.dataset.r); });
+    map.on("click","top",function(e){ select(e.features[0].properties.rank); });
+    map.on("mouseenter","top",function(){ map.getCanvas().style.cursor="pointer"; });
+    map.on("mouseleave","top",function(){ map.getCanvas().style.cursor=""; });
+    map.on("error",function(e){ if(e&&e.error&&/token|401|403|unauthorized/i.test(e.error.message||"")) banner("Mapbox rejected the token: "+e.error.message); });
+  }
+})();
+</script>
+</body>
+</html>
