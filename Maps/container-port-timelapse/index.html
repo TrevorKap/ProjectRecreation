@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Container ports, 1980 to 2025</title>
+<meta name="description" content="A timelapse of the world's busiest container ports from 1980 to 2025, sized by the containers they handle each year.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2316232E'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23D6432A'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#16232E; --ink-soft:#4B5A67; --ink-faint:#5C6872;
+    --ocean:#DCE4E7; --land:#F2F0EA; --border:#CFCCC3; --card:#FFFFFF;
+    --serif:'Source Serif 4',Georgia,serif; --sans:'Public Sans',system-ui,sans-serif;
+    --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--ocean);color:var(--ink);font-family:var(--sans);overflow:hidden;
+    -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+  #stage{position:fixed;inset:0}
+  #stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #land{pointer-events:none}
+  #map{cursor:grab;touch-action:none}
+  #map:active{cursor:grabbing}
+  .land path{fill:var(--land);stroke:var(--border);stroke-width:.6;vector-effect:non-scaling-stroke}
+  .bub{stroke:#fff;stroke-width:1;fill-opacity:.82;pointer-events:none}
+  .bub.on{fill-opacity:1;stroke:var(--ink);stroke-width:1.6}
+  .hit{fill:transparent;cursor:pointer}
+  .lab{font:600 11px var(--sans);fill:var(--ink);paint-order:stroke;stroke:rgba(255,255,255,.92);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+  .lab tspan{font-weight:500;fill:var(--ink-soft)}
+
+  .card{position:fixed;bottom:calc(82px + var(--safe-b));left:16px;width:min(352px,calc(100vw - 32px));
+    background:var(--card);border:1px solid var(--ink);padding:18px 18px 12px}
+  .card h1{font:700 26px/1.1 var(--serif);margin:0 0 8px;letter-spacing:-.005em}
+  .card p{font:400 13.5px/1.5 var(--sans);color:var(--ink-soft);margin:0 0 12px}
+  .card h2{font:600 11.5px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 8px}
+  .card .fine{font:400 12px/1.4 var(--sans);margin:10px 0 0}
+  summary{display:none;list-style:none;cursor:pointer;font:600 12px/1 var(--sans);letter-spacing:.08em;
+    text-transform:uppercase;color:var(--ink);padding:8px 0 2px}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:" +"}
+  details[open] summary::after{content:" -"}
+  summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .keys{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin-bottom:12px}
+  .key{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;cursor:pointer;
+    font:500 12.5px/1.2 var(--sans);color:var(--ink);padding:6px 0;min-height:32px}
+  .key i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+  .key[aria-pressed="false"]{color:var(--ink-faint)}
+  .key[aria-pressed="false"] i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c)}
+  .key:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  #size{display:block;max-width:100%}
+
+  #year{position:fixed;right:20px;bottom:calc(74px + var(--safe-b));font:700 clamp(64px,11vw,132px)/1 var(--serif);
+    color:rgba(22,35,46,.88);letter-spacing:-.02em;font-variant-numeric:tabular-nums;pointer-events:none}
+  .bar{position:fixed;left:16px;right:16px;bottom:calc(14px + var(--safe-b));display:flex;align-items:center;gap:14px;
+    background:var(--card);border:1px solid var(--ink);padding:10px 14px}
+  #play{all:unset;box-sizing:border-box;cursor:pointer;font:600 12px/1 var(--sans);letter-spacing:.08em;
+    text-transform:uppercase;width:58px;padding:12px 0;text-align:center;background:var(--ink);color:#fff}
+  #play:focus-visible,#scrub:focus-visible{outline:2px solid #D6432A;outline-offset:2px}
+  .track{flex:1;position:relative;padding-bottom:16px}
+  #scrub{width:100%;margin:0;accent-color:var(--ink);height:22px}
+  .ticks{position:absolute;left:8px;right:8px;top:24px;font:500 11.5px var(--sans);color:var(--ink-faint);pointer-events:none}
+  .ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+  .ticks span:first-child{transform:none}
+  .ticks span:last-child{transform:translateX(-100%)}
+
+  .tip{position:fixed;pointer-events:none;background:#fff;border:1px solid var(--ink);padding:8px 10px 9px;
+    font:500 12px/1.35 var(--sans);width:210px;max-width:calc(100vw - 16px);z-index:5}
+  .tip b{display:block;font:700 14px/1.2 var(--serif);margin-bottom:2px}
+  .tip .big{font:700 20px/1.1 var(--sans);font-variant-numeric:tabular-nums;margin:3px 0 6px}
+  .tip dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0;color:var(--ink-soft)}
+  .tip dt{color:var(--ink-faint)} .tip dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .tip[hidden]{display:none}
+
+  @media (max-width:699px){
+    summary{display:block}
+    .card{top:calc(8px + var(--safe-t));bottom:auto;left:8px;right:8px;width:auto;padding:12px 14px 6px}
+    .card h1{font-size:19px;margin-bottom:5px}
+    .card p{font-size:12.5px;margin-bottom:4px}
+    .bar{left:8px;right:8px;bottom:calc(8px + var(--safe-b));padding:8px 10px;gap:10px}
+    #play{width:54px}
+    #year{right:12px;bottom:calc(72px + var(--safe-b));font-size:60px}
+    .ticks span:nth-child(2),.ticks span:nth-child(4),.ticks span:nth-child(5){display:none}
+  }
+  @media (prefers-reduced-motion:reduce){ *{scroll-behavior:auto} }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="land" aria-hidden="true"></svg>
+  <svg id="map" role="img" aria-label="World map of container ports sized by yearly volume, 1980 to 2025"></svg>
+</div>
+
+<section class="card" id="card">
+  <h1>Container ports, 1980 to 2025</h1>
+  <p id="blurb">Loading.</p>
+  <details id="panel" open>
+    <summary>Key</summary>
+    <h2>Region</h2>
+    <div class="keys" id="keys"></div>
+    <h2>Containers handled a year (TEU)</h2>
+    <svg id="size" width="320" height="64" aria-hidden="true"></svg>
+    <p class="fine">Ports are drawn only for years with a published figure.</p>
+  </details>
+</section>
+
+<div id="year" aria-live="off">1980</div>
+<div class="bar" id="bar">
+  <button id="play" type="button">Pause</button>
+  <div class="track">
+    <input id="scrub" type="range" min="1980" max="2025" step="0.01" value="1980" aria-label="Year">
+    <div class="ticks"><span style="left:0%">1980</span><span style="left:22.22%">1990</span><span style="left:44.44%">2000</span><span style="left:66.67%">2010</span><span style="left:88.89%">2020</span><span style="left:100%">2025</span></div>
+  </div>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+(function(){
+  var REGIONS = {
+    asia:{name:'East and Southeast Asia', color:'#D6432A'},
+    europe:{name:'Europe', color:'#0891A8'},
+    americas:{name:'Americas', color:'#6C5CE7'},
+    mea:{name:'South Asia, Middle East, Africa', color:'#B4690E'}
+  };
+  var Y0 = 1980, Y1 = 2025, DURATION = 22000, VMAX = 56000, RMAX = 30;
+  var $ = function(id){ return document.getElementById(id); };
+  var svg = d3.select('#map'), svgLand = d3.select('#land');
+  var W = 0, H = 0, proj, land, gLand, gBub, gHit, gLab, zk = 1, zt = d3.zoomIdentity, zoom;
+  var ports = [], hidden = {}, year = Y0, playing = true, lastT = null, frame = 0;
+  var inited = false, cur = {rows:[], tot:0}, pinned = null, hoverName = null, tipPos = [0,0], wasNarrow = null;
+  var tipEl = $('tip'), scrub = $('scrub'), play = $('play'), panel = $('panel');
+  var narrow = function(){ return window.innerWidth < 700; };
+
+  function fmtM(k){ return k >= 1000 ? (k/1000).toFixed(k >= 10000 ? 0 : 1) + 'M' : Math.round(k) + 'K'; }
+  function rad(k){ return Math.max(2.5, RMAX*Math.sqrt(k/VMAX)); }
+  function valueAt(p, y){
+    var pts = p.pts; if (!pts.length || y < pts[0][0]) return null;
+    var last = pts[pts.length-1]; if (y >= last[0]) return (y - last[0] <= 5) ? last[1] : null;
+    for (var i=1;i<pts.length;i++){ if (y <= pts[i][0]){ var a=pts[i-1], b=pts[i], t=(y-a[0])/(b[0]-a[0]);
+      return Math.exp(Math.log(a[1]) + (Math.log(b[1])-Math.log(a[1]))*t); } }
+    return null;
+  }
+
+  Promise.all([d3.json('world.json'), d3.json('ports.json')]).then(function(res){
+    land = res[0];
+    ports = res[1].map(function(p){
+      var pts = Object.keys(p.series).map(function(y){ return [+y, p.series[y]]; })
+        .filter(function(d){ return d[1] > 0; }).sort(function(a,b){ return a[0]-b[0]; });
+      return Object.assign({}, p, {pts:pts});
+    }).filter(function(p){ return p.pts.length; });
+
+    gLand = svgLand.append('g').attr('class','land');
+    gBub = svg.append('g'); gLab = svg.append('g'); gHit = svg.append('g');
+    zoom = d3.zoom().scaleExtent([1,14]).on('zoom', function(ev){ zt = ev.transform; zk = zt.k; gLand.attr('transform', zt); draw(true); });
+    svg.call(zoom);
+    svg.on('pointerdown.bg', function(ev){ if (ev.target === svg.node()){ pinned = null; hideTip(); } });
+
+    keysUI();
+    panel.addEventListener('toggle', resize);
+    window.addEventListener('resize', resize);
+    resize();
+    blurb();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches){ playing = false; year = Y1; play.textContent = 'Play'; }
+    draw(true);
+    requestAnimationFrame(tick);
+  }).catch(function(){ $('blurb').textContent = 'The data could not be loaded.'; });
+
+  function resize(){
+    var n = narrow();
+    if (n !== wasNarrow){ panel.open = !n; wasNarrow = n; }
+    W = window.innerWidth; H = window.innerHeight;
+    RMAX = Math.max(13, Math.min(30, W/40));
+    svg.attr('viewBox','0 0 '+W+' '+H); svgLand.attr('viewBox','0 0 '+W+' '+H);
+    var card = $('card').getBoundingClientRect(), barH = $('bar').getBoundingClientRect().height;
+    var top = n ? card.bottom + 8 : 14, bottom = n ? barH + 92 : barH + 34;
+    proj = d3.geoNaturalEarth1().fitExtent([[6,top],[W-6,Math.max(top+80,H-bottom)]], land);
+    var path = d3.geoPath(proj);
+    gLand.selectAll('path').data(land.features).join('path').attr('d', path);
+    gLand.attr('transform', zt);
+    ports.forEach(function(p){ var c = proj([p.lon,p.lat]); p.x = c[0]; p.y = c[1]; });
+    zoom.translateExtent([[0,0],[W,H]]).extent([[0,0],[W,H]]);
+    sizeKey();
+    if (!inited && n && H > W){
+      inited = true;
+      var c = proj([75,22]), k = 2.3, cy = (top + Math.max(top+80,H-bottom))/2;
+      svg.call(zoom.transform, d3.zoomIdentity.translate(W/2 - k*c[0], cy - k*c[1]).scale(k));
+    }
+    draw(true);
+  }
+
+  function draw(withLabels){
+    $('year').textContent = Math.round(year);
+    scrub.value = year;
+    var rows = [];
+    ports.forEach(function(p){ if (hidden[p.region]) return; var v = valueAt(p, year); if (v) rows.push({p:p, v:v}); });
+    rows.sort(function(a,b){ return b.v-a.v; });
+    var tot = 0; rows.forEach(function(d,i){ d.rank = i+1; tot += d.v; });
+    cur = {rows:rows, tot:tot};
+    var asc = rows.slice().reverse(), kz = Math.pow(zk, 0.35);
+
+    var b = gBub.selectAll('circle').data(asc, function(d){ return d.p.name; });
+    b.exit().remove();
+    b.enter().append('circle').attr('class','bub').merge(b)
+      .attr('cx', function(d){ return zt.applyX(d.p.x); }).attr('cy', function(d){ return zt.applyY(d.p.y); })
+      .attr('r', function(d){ return rad(d.v)*kz; })
+      .attr('fill', function(d){ return REGIONS[d.p.region].color; })
+      .classed('on', function(d){ return d.p.name === hoverName; });
+
+    var h = gHit.selectAll('circle').data(asc, function(d){ return d.p.name; });
+    h.exit().remove();
+    h.enter().append('circle').attr('class','hit')
+      .on('pointermove', function(ev,d){ if (ev.pointerType !== 'touch' && !pinned){ showTip(ev.clientX, ev.clientY, d.p.name); } })
+      .on('pointerleave', function(ev){ if (ev.pointerType !== 'touch' && !pinned){ hideTip(); } })
+      .on('pointerdown', function(ev,d){ if (ev.pointerType === 'touch'){ ev.stopPropagation(); pinned = d.p.name; showTip(ev.clientX, ev.clientY, d.p.name); } })
+      .merge(h)
+      .attr('cx', function(d){ return zt.applyX(d.p.x); }).attr('cy', function(d){ return zt.applyY(d.p.y); })
+      .attr('r', function(d){ return Math.max(rad(d.v)*kz, 13); });
+
+    if (withLabels) labels(rows, kz);
+    if (pinned || hoverName){ var nm = pinned || hoverName; if (rows.some(function(d){ return d.p.name === nm; })) renderTip(nm); else { pinned = null; hideTip(); } }
+  }
+
+  function labels(rows, kz){
+    var placed = [], labs = [], K = (narrow() ? 5 : 8) + Math.round((zk-1)*6);
+    rows.slice(0, K+14).forEach(function(d){
+      if (labs.length >= K) return;
+      var x = zt.applyX(d.p.x), y = zt.applyY(d.p.y), r = rad(d.v)*kz;
+      if (x < 0 || x > W || y < 0 || y > H) return;
+      var w = d.p.name.length*6.4 + 36, box = {x0:x+r+4, x1:x+r+4+w, y0:y-7, y1:y+7};
+      if (box.x1 > W-6){ box.x0 = x-r-4-w; box.x1 = x-r-4; d.left = true; } else d.left = false;
+      for (var i=0;i<placed.length;i++){ var q = placed[i]; if (box.x0<q.x1 && q.x0<box.x1 && box.y0<q.y1 && q.y0<box.y1) return; }
+      placed.push(box); d.box = box; labs.push(d);
+    });
+    var ls = gLab.selectAll('text').data(labs, function(d){ return d.p.name; });
+    ls.exit().remove();
+    var en = ls.enter().append('text').attr('class','lab');
+    en.append('tspan').attr('class','nm'); en.append('tspan').attr('class','vl').attr('dx',5);
+    en.merge(ls)
+      .attr('x', function(d){ return d.left ? d.box.x1 : d.box.x0; }).attr('y', function(d){ return d.box.y0+11; })
+      .attr('text-anchor', function(d){ return d.left ? 'end' : 'start'; })
+      .each(function(d){ this.firstChild.textContent = d.p.name; this.lastChild.textContent = fmtM(d.v); });
+  }
+
+  function renderTip(name){
+    var d = cur.rows.filter(function(r){ return r.p.name === name; })[0]; if (!d){ hideTip(); return; }
+    hoverName = name;
+    tipEl.innerHTML = '<b>'+d.p.name+'</b>'+d.p.country+'<div class="big">'+fmtM(d.v)+' TEU</div><dl><dt>Rank in '+Math.round(year)+
+      '</dt><dd>'+d.rank+' of '+cur.rows.length+' ports shown</dd><dt>Share of ports shown</dt><dd>'+(d.v/cur.tot*100).toFixed(1)+'%</dd></dl>';
+    tipEl.hidden = false;
+    var w = tipEl.offsetWidth, h = tipEl.offsetHeight, x = tipPos[0], y = tipPos[1];
+    var touch = !!pinned;
+    var px = touch ? x - w/2 : x + 14, py = touch ? y - h - 26 : y + 14;
+    if (px + w > W - 8) px = Math.max(8, (touch ? W - 8 - w : x - w - 14));
+    if (px < 8) px = 8;
+    if (py < 8) py = touch ? y + 26 : 8;
+    if (py + h > H - 8) py = Math.max(8, y - h - 14);
+    tipEl.style.left = px+'px'; tipEl.style.top = py+'px';
+  }
+  function showTip(x,y,name){ tipPos = [x,y]; renderTip(name); }
+  function hideTip(){ hoverName = null; tipEl.hidden = true; gBub.selectAll('circle').classed('on', false); }
+
+  function blurb(){
+    var at = function(y){ return ports.map(function(p){ return {p:p, v:valueAt(p,y)}; }).filter(function(d){ return d.v; })
+      .sort(function(x,y2){ return y2.v-x.v; }); };
+    var a = at(Y0), b = at(Y1), ratio = Math.round(b[0].v/a[0].v);
+    $('blurb').textContent = a[0].p.name + ' was the busiest port in ' + Y0 + ', with ' + fmtM(a[0].v) + ' containers. In ' + Y1 + ' ' +
+      b[0].p.name + ' handled ' + fmtM(b[0].v) + ', about ' + ratio + ' times as many.';
+  }
+  function keysUI(){
+    var el = $('keys');
+    Object.keys(REGIONS).forEach(function(k){
+      var btn = document.createElement('button'); btn.className = 'key'; btn.type = 'button'; btn.setAttribute('aria-pressed','true');
+      btn.style.setProperty('--c', REGIONS[k].color);
+      btn.innerHTML = '<i></i>' + REGIONS[k].name;
+      btn.addEventListener('click', function(){ hidden[k] = !hidden[k]; btn.setAttribute('aria-pressed', String(!hidden[k])); draw(true); });
+      el.appendChild(btn);
+    });
+  }
+  function sizeKey(){
+    var s = d3.select('#size'); s.selectAll('*').remove();
+    var x = 10;
+    [1000, 10000, 50000].forEach(function(v){ var r = rad(v);
+      s.append('circle').attr('cx', x+r).attr('cy', 62-r).attr('r', r).attr('fill','none').attr('stroke','#16232E').attr('stroke-width',1);
+      s.append('text').attr('x', x+r).attr('y', 62-2*r-4).attr('text-anchor','middle').attr('fill','#4B5A67')
+        .style('font','500 11.5px Public Sans, sans-serif').text(fmtM(v));
+      x += 2*r + 22; });
+  }
+
+  function setPlaying(on){ playing = on; lastT = null; play.textContent = on ? 'Pause' : 'Play'; }
+  play.addEventListener('click', function(){ if (!playing && year >= Y1) year = Y0; setPlaying(!playing); draw(true); });
+  scrub.addEventListener('input', function(){ year = +scrub.value; setPlaying(false); draw(true); });
+  function tick(t){
+    if (playing){
+      if (lastT !== null){ year += Math.min(t-lastT, 100)/DURATION*(Y1-Y0); if (year >= Y1){ year = Y1; setPlaying(false); } }
+      lastT = t; frame++; draw(frame % 3 === 0 || !playing);
+    }
+    requestAnimationFrame(tick);
+  }
+})();
+</script>
+</body>
+</html>
