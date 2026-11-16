@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Times Square, Hour by Hour</title>
+<meta name="description" content="One day at New York's busiest subway station, Times Sq-42 St, animated hour by hour from MTA turnstile entries in 2025.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%230b0e13' stroke='%23fff' stroke-width='3'/%3E%3Ctext x='16' y='21' font-family='Arial' font-weight='700' font-size='15' text-anchor='middle' fill='%23fff'%3E1%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<style>
+  :root{
+    --bg:#0a0d12; --card:#0b0e13; --edge:#2a323d; --text:#e8edf3; --muted:#8b97a6; --quiet:#3a4452; --hot:#fff;
+    --display:'Sora',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; overflow:hidden; background:var(--bg); color:var(--text); font-family:var(--display); }
+  #map{ position:fixed; inset:0; }
+
+  #card{ position:fixed; top:16px; left:16px; width:352px; background:var(--card); border:1px solid var(--edge); padding:18px; }
+  .kicker{ font:500 11px var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--muted); }
+  h1{ margin:6px 0 10px; font-size:21px; line-height:1.1; font-weight:700; }
+  #blurb{ margin:0 0 14px; font:400 12px/1.55 var(--mono); color:var(--muted); min-height:5.6em; }
+  #blurb b{ color:var(--text); font-weight:600; }
+
+  .row{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .routes{ display:flex; gap:3px; flex-wrap:wrap; }
+  .b{ display:inline-grid; place-items:center; width:19px; height:19px; border-radius:50%; font:700 11px/1 'Helvetica Neue',Arial,sans-serif; color:#fff; }
+  .rd{ background:#EE352E; } .gn{ background:#00933C; } .pu{ background:#B933AD; } .bl{ background:#0039A6; }
+  .og{ background:#FF6319; } .yl{ background:#FCCC0A; color:#000; } .gy{ background:#808183; }
+
+  label{ font:500 11px var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--muted); }
+  input[type=date]{ font:500 12px var(--mono); color:var(--text); background:var(--bg); border:1px solid var(--edge); border-radius:0; padding:5px 7px; color-scheme:dark; }
+
+  #chart{ display:block; width:100%; height:104px; margin-top:16px; }
+  #chart .on{ fill:var(--hot); } #chart .off{ fill:var(--quiet); }
+  #chart .head{ stroke:var(--hot); stroke-width:1; }
+  #chart text{ font:400 11px var(--mono); fill:var(--muted); }
+  input[type=range]{ width:100%; margin:6px 0 0; accent-color:#fff; }
+
+  #read{ margin-top:10px; display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+  #clock{ font:600 30px/1 var(--mono); }
+  #rate{ font:500 11.5px/1.4 var(--mono); color:var(--muted); text-align:right; }
+  #rate b{ color:var(--text); font-weight:600; }
+  button{ margin-top:12px; width:100%; font:600 12px var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--bg); background:var(--text); border:0; border-radius:0; padding:10px; cursor:pointer; }
+  button:hover{ background:#fff; }
+  a.back{ display:block; margin-top:12px; font:400 11px var(--mono); color:var(--muted); }
+
+  #banner{ position:fixed; inset:0; display:none; place-items:center; z-index:9; background:var(--bg); }
+  #banner p{ max-width:440px; font:400 13px/1.6 var(--mono); color:var(--muted); text-align:center; }
+
+  .mapboxgl-ctrl-bottom-left,.mapboxgl-ctrl-bottom-right{ opacity:.55; }
+  @media (max-width:760px){
+    #card{ top:auto; bottom:0; left:0; right:0; width:auto; border-width:1px 0 0; padding:14px; }
+    #blurb{ min-height:0; }
+    #chart{ height:70px; margin-top:10px; }
+  }
+</style>
+</head>
+<body>
+<div id="map" role="img" aria-label="Map of Times Square-42 St subway station with a marker that grows and shrinks with the number of people entering each hour"></div>
+
+<section id="card" aria-label="Times Square hourly entries">
+  <div class="kicker">MTA entries · 2025</div>
+  <h1>Times Sq-42 St by the hour</h1>
+  <p id="blurb" aria-live="polite"></p>
+  <div class="row">
+    <div class="routes" id="routes"></div>
+    <div><label for="date">Day</label> <input type="date" id="date" min="2025-01-01" max="2025-12-31" value="2025-03-12"></div>
+  </div>
+  <svg id="chart" role="img" aria-label="Entries per hour across the selected day"></svg>
+  <input type="range" id="scrub" min="0" max="23.99" step="0.01" value="0" aria-label="Time of day">
+  <div id="read">
+    <div id="clock">12:00 AM</div>
+    <div id="rate"></div>
+  </div>
+  <button id="play" type="button" aria-label="Pause animation">Pause</button>
+  <a class="back" href="index.html">Ten busiest stops</a>
+</section>
+
+<div id="banner"><p id="bannerMsg"></p></div>
+
+<script>
+(function(){
+  var CENTER = [-73.98758, 40.75575];
+  var ROUTES = ["1","2","3","7","A","C","E","N","Q","R","W","S"];
+  var CLS = {"1":"rd","2":"rd","3":"rd","7":"pu",A:"bl",C:"bl",E:"bl",N:"yl",Q:"yl",R:"yl",W:"yl",S:"gy"};
+  var COLOR = {"1":"#EE352E","2":"#EE352E","3":"#EE352E","4":"#00933C","5":"#00933C","6":"#00933C","7":"#B933AD",
+    A:"#0039A6",C:"#0039A6",E:"#0039A6",B:"#FF6319",D:"#FF6319",F:"#FF6319",M:"#FF6319",G:"#6CBE45",
+    J:"#996633",Z:"#996633",L:"#A7A9AC",N:"#FCCC0A",Q:"#FCCC0A",R:"#FCCC0A",W:"#FCCC0A",S:"#808183"};
+  var SECONDS_PER_HOUR = 0.55;
+
+  var $ = function(id){ return document.getElementById(id); };
+  var fmt = function(n){ return Math.round(n).toLocaleString("en-US"); };
+  var hourName = function(h){ return (h%12||12) + (h<12 ? " AM" : " PM"); };
+  var clockText = function(t){ var h=Math.floor(t), m=Math.floor((t-h)*60); return (h%12||12)+":"+(m<10?"0":"")+m+(h<12?" AM":" PM"); };
+
+  $("routes").innerHTML = ROUTES.map(function(r){ return '<span class="b '+CLS[r]+'">'+r+'</span>'; }).join("");
+
+  function banner(msg){ $("bannerMsg").textContent = msg; $("banner").style.display = "grid"; }
+  function parseEnv(t){ var o={}; t.split(/\r?\n/).forEach(function(l){ l=l.trim(); var i=l.indexOf("="); if(l&&l[0]!=="#"&&i>0) o[l.slice(0,i).trim()]=l.slice(i+1).trim().replace(/^["']|["']$/g,""); }); return o; }
+
+  Promise.all([
+    fetch("data/times-square-hourly.json").then(function(r){ return r.json(); }),
+    fetch("data/lines.geojson").then(function(r){ return r.json(); }),
+    fetch("../.env",{cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error(".env not found ("+r.status+")"); return r.text(); })
+  ]).then(function(a){
+    var token = parseEnv(a[2]).MAPBOX_TOKEN;
+    if(!token || token.indexOf("YOUR_TOKEN_HERE")!==-1) throw new Error("MAPBOX_TOKEN in ../.env is missing or still the placeholder.");
+    start(a[0], a[1], token);
+  }).catch(function(e){ banner("Serve the project folder over http (python serve.py) and put MAPBOX_TOKEN in ../.env. "+e.message); });
+
+  function start(days, lines, token){
+    var yearMax = 0;
+    Object.keys(days).forEach(function(d){ days[d].forEach(function(v){ if(v>yearMax) yearMax=v; }); });
+
+    var vals = days[$("date").value], t = 7.0, phase = 0, playing = true, last = 0, svgRect = [], ready = false;
+
+    mapboxgl.accessToken = token;
+    var pad = function(){ return window.innerWidth>760 ? {top:0,bottom:0,left:384,right:0} : {top:0,bottom:window.innerHeight*0.5,left:0,right:0}; };
+    var map = new mapboxgl.Map({ container:"map", style:"mapbox://styles/mapbox/dark-v11", center:CENTER, zoom:15.1, interactive:true, attributionControl:true });
+    new ResizeObserver(function(){ map.resize(); }).observe($("map"));
+
+    var pt = function(v, ph){ return {type:"FeatureCollection",features:[{type:"Feature",geometry:{type:"Point",coordinates:CENTER},properties:{v:v,ph:ph}}]}; };
+    var vAt = function(time){ var h=Math.floor(time)%24, f=time-Math.floor(time); return vals[h]+(vals[(h+1)%24]-vals[h])*f; };
+
+    function buildChart(){
+      var svg = $("chart"), W = svg.clientWidth || 316, H = 104, base = 90, top = 8, max = Math.max.apply(null, vals), bw = W/24;
+      var out = "";
+      vals.forEach(function(v,h){
+        var bh = Math.max(1, (v/max)*(base-top));
+        out += '<rect class="off" data-h="'+h+'" x="'+(h*bw+1)+'" y="'+(base-bh)+'" width="'+(bw-2)+'" height="'+bh+'"/>';
+      });
+      [0,6,12,18].forEach(function(h){ out += '<text x="'+(h*bw+1)+'" y="'+(H-2)+'">'+hourName(h)+'</text>'; });
+      out += '<line class="head" id="head" y1="2" y2="'+base+'"/>';
+      svg.setAttribute("viewBox","0 0 "+W+" "+H);
+      svg.innerHTML = out;
+      svgRect = Array.prototype.slice.call(svg.querySelectorAll("rect"));
+    }
+
+    function describe(){
+      var d = new Date($("date").value+"T12:00:00"), total = vals.reduce(function(s,v){ return s+v; },0);
+      var pk = vals.indexOf(Math.max.apply(null, vals)), lo = vals.indexOf(Math.min.apply(null, vals));
+      var name = d.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+      $("blurb").innerHTML = "On <b>"+name+"</b>, <b>"+fmt(total)+"</b> people entered the station. The busiest hour was <b>"+hourName(pk)+"</b> with "+fmt(vals[pk])+" entries. The quietest was <b>"+hourName(lo)+"</b> with "+fmt(vals[lo])+".";
+    }
+
+    function render(){
+      var v = vAt(t), h = Math.floor(t)%24, W = $("chart").viewBox.baseVal.width, x = (t/24)*W;
+      svgRect.forEach(function(r,i){ r.setAttribute("class", i<=h ? "on" : "off"); });
+      var head = $("head"); head.setAttribute("x1",x); head.setAttribute("x2",x);
+      $("clock").textContent = clockText(t);
+      $("rate").innerHTML = "<b>"+fmt(vals[h])+"</b> entries this hour<br>about <b>"+(vals[h]/3600).toFixed(1)+"</b> per second";
+      $("scrub").value = t;
+      if(ready) map.getSource("pt").setData(pt(Math.min(1, v/yearMax), phase));
+    }
+
+    function setDay(){ vals = days[$("date").value]; if(!vals) return; buildChart(); describe(); render(); }
+
+    function frame(now){
+      var dt = last ? Math.min(0.1,(now-last)/1000) : 0; last = now;
+      if(playing){
+        t = (t + dt/SECONDS_PER_HOUR) % 24;
+        phase = (phase + dt*(0.35 + 1.8*Math.min(1, vAt(t)/yearMax))) % 1;
+        render();
+      }
+      requestAnimationFrame(frame);
+    }
+
+    $("date").addEventListener("change", setDay);
+    $("scrub").addEventListener("input", function(){ playing = false; syncBtn(); t = +$("scrub").value; render(); });
+    $("play").addEventListener("click", function(){ playing = !playing; syncBtn(); });
+    function syncBtn(){ $("play").textContent = playing ? "Pause" : "Play"; $("play").setAttribute("aria-label", playing ? "Pause animation" : "Play animation"); }
+    window.addEventListener("resize", function(){ buildChart(); render(); });
+
+    map.on("style.load", function(){
+      map.getStyle().layers.forEach(function(l){
+        if(l.type==="symbol"){
+          if(/place|settlement|neighborhood|water|road-label/.test(l.id)){ map.setPaintProperty(l.id,"text-opacity",0.5); }
+          else map.setLayoutProperty(l.id,"visibility","none");
+        } else if(l.type==="line" && /road|bridge|tunnel|aeroway|admin/.test(l.id)){
+          map.setPaintProperty(l.id,"line-opacity",0.3);
+        } else if(l.type==="fill" && /landuse|park|land-structure|building/.test(l.id)){
+          map.setPaintProperty(l.id,"fill-opacity",0.4);
+        }
+      });
+
+      var svc = ["match",["get","service"]];
+      Object.keys(COLOR).forEach(function(k){ svc.push(k, COLOR[k]); });
+      svc.push("#808183");
+      var here = ["in",["get","service"],["literal",ROUTES]];
+
+      map.addSource("lines",{type:"geojson",data:lines});
+      map.addLayer({id:"lines",type:"line",source:"lines",layout:{"line-cap":"round","line-join":"round"},
+        paint:{"line-color":svc,"line-width":["interpolate",["linear"],["zoom"],12,2,16,6],"line-opacity":["case",here,0.7,0.25]}});
+
+      map.addSource("pt",{type:"geojson",data:pt(0,0)});
+      var core = function(a,b){ return ["interpolate",["linear"],["zoom"],13,["+",3,["*",a,["sqrt",["get","v"]]]],16.5,["+",5,["*",b,["sqrt",["get","v"]]]]]; };
+      var tone = ["interpolate",["linear"],["get","v"],0,"#5b6b80",1,"#ffffff"];
+      map.addLayer({id:"glow",type:"circle",source:"pt",paint:{"circle-color":tone,"circle-opacity":0.22,"circle-blur":0.9,"circle-radius":core(64,150)}});
+      map.addLayer({id:"ring",type:"circle",source:"pt",paint:{"circle-color":"rgba(0,0,0,0)","circle-stroke-color":tone,"circle-stroke-width":1.5,
+        "circle-stroke-opacity":["-",1,["get","ph"]],
+        "circle-radius":["interpolate",["linear"],["zoom"],13,["+",8,["*",["get","ph"],30]],16.5,["+",14,["*",["get","ph"],60]]]}});
+      map.addLayer({id:"core",type:"circle",source:"pt",paint:{"circle-color":tone,"circle-stroke-color":"#0a0d12","circle-stroke-width":1.5,"circle-radius":core(36,84)}});
+
+      map.jumpTo({center:CENTER, zoom:15.1, padding:pad()});
+      ready = true;
+    });
+
+    map.on("error",function(e){ if(e&&e.error&&/token|401|403|unauthorized/i.test(e.error.message||"")) banner("Mapbox rejected the token: "+e.error.message); });
+    setDay();
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
+</body>
+</html>
