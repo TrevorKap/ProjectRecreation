@@ -1,0 +1,11 @@
+{
+ "one": 47.2,
+ "two": 7.8,
+ "apt": 5.4,
+ "shop": 6.2,
+ "ind": 9.1,
+ "park": 24.2,
+ "one_of_nonpark": 62.3,
+ "one_two_of_nonpark": 72.6,
+ "sq_mi": 398.5
+}
