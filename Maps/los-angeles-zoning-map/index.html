@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The One-House City</title>
+<meta name="description" content="Base zoning across the City of Los Angeles. Outside parks and public land, 62% of the city is zoned for one-family houses.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230e1113'/%3E%3Crect x='3' y='3' width='10' height='10' fill='%23c8743a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#0e1113;--ink:#ece8df;--mute:#8b9095;--rule:#2a2f33;
+--one:#c8743a;--two:#e8b46c;--apt:#fbeccb;--shop:#3fb0c4;--ind:#7d72aa;--park:#3a4a41;
+--pad:clamp(20px,3.2vw,48px)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Archivo,system-ui,sans-serif}
+.sheet{display:grid;grid-template-columns:minmax(300px,500px) auto;justify-content:center;align-items:end;
+  gap:clamp(24px,4vw,72px);min-height:100vh;padding:var(--pad)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+
+/* text column */
+h1{font-weight:850;font-stretch:118%;font-size:clamp(40px,4.6vw,68px);line-height:.92;letter-spacing:-.02em;margin:0;text-transform:uppercase}
+.dek{font-size:17px;line-height:1.55;margin:22px 0 0;max-width:34em;color:#cfcac0}
+.dek b{color:var(--one);font-weight:700}
+
+/* legend: one 100% column, rows sized by area share */
+.key{display:grid;grid-template-columns:14px 1fr auto;column-gap:14px;height:clamp(300px,40vh,420px);margin:34px 0 0;
+  grid-template-rows:5.4fr 7.8fr 47.2fr 6.2fr 9.1fr 24.2fr}
+.key i{grid-column:1}
+.key span{align-self:center;font-size:14px;line-height:1.1;padding:2px 0}
+.key em{align-self:center;font-style:normal;font-size:13px;color:var(--mute)}
+.key .gap{border-top:1px solid var(--bg)}
+.one{background:var(--one)}.two{background:var(--two)}.apt{background:var(--apt)}
+.shop{background:var(--shop)}.ind{background:var(--ind)}.park{background:var(--park)}
+
+.foot{margin-top:30px;padding-top:12px;border-top:1px solid var(--rule);font-size:12px;line-height:1.6;color:var(--mute)}
+.foot strong{color:var(--ink);font-weight:500}
+
+/* map */
+.map{position:relative;margin:0;height:calc(100vh - 2*var(--pad));aspect-ratio:1000/1497}
+.map img{display:block;width:100%;height:100%}
+.lab{position:absolute;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);white-space:nowrap;
+  text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 6px var(--bg);transform:translateY(-50%)}
+.lab.r{transform:translate(-100%,-50%)}
+.valley{left:42.8%;top:17.5%}.mtns{left:12%;top:39.5%}.dtla{left:84%;top:47%}
+.ktown{left:69.5%;top:42.5%}.port{left:67%;top:93%}
+
+@media (max-width:900px){
+  .sheet{grid-template-columns:1fr;align-items:start}
+  .map{height:auto;width:100%;order:-1}
+  .lab{font-size:9px}
+}
+</style>
+</head>
+<body>
+<main class="sheet">
+  <section aria-labelledby="t">
+    <h1 id="t">The one&#8209;house city</h1>
+    <p class="dek">Outside parks and public land, <b>62%</b> of Los Angeles is zoned for one-family houses. Apartment zoning clusters around Koreatown and Hollywood and thins out to the boulevards across the Valley.</p>
+
+    <div class="key" role="list" aria-label="Share of zoned land by class">
+      <i class="apt"></i><span role="listitem">Apartments</span><em class="mono">6%</em>
+      <i class="two"></i><span role="listitem">Duplexes and small multifamily</span><em class="mono">8%</em>
+      <i class="one"></i><span role="listitem">One-family houses</span><em class="mono">47%</em>
+      <i class="shop gap"></i><span role="listitem">Shops, offices and mixed use</span><em class="mono">6%</em>
+      <i class="ind"></i><span role="listitem">Industry</span><em class="mono">9%</em>
+      <i class="park"></i><span role="listitem">Parks and public land</span><em class="mono">24%</em>
+    </div>
+
+    <div class="foot mono">
+      <strong>Map by Trevor Kapuvari</strong><br>
+      Data: LA City Planning zoning layer, Nov 2026. Bar heights are shares of zoned land. Base zoning only; Q/D conditions, state law and density bonuses can allow more. Hillside estate and agricultural zones count as one-family.
+    </div>
+  </section>
+
+  <figure class="map">
+    <img src="map.svg" alt="Zoning map of the City of Los Angeles. One-family zoning in amber covers most of the San Fernando Valley and the hills; pale apartment zoning concentrates around Koreatown, Hollywood and Downtown; industry lines the rail corridors and the port.">
+    <span class="lab mono valley" aria-hidden="true">San Fernando Valley</span>
+    <span class="lab mono mtns" aria-hidden="true">Santa Monica Mtns</span>
+    <span class="lab mono dtla" aria-hidden="true">Downtown</span>
+    <span class="lab mono r ktown" aria-hidden="true">Koreatown</span>
+    <span class="lab mono r port" aria-hidden="true">Port of LA</span>
+  </figure>
+</main>
+</body>
+</html>
