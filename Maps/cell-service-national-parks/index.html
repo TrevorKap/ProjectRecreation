@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blind spots · National Parks</title>
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<style>
+  :root{--bg:#0d1013;--ink:#ece8df;--dim:#9aa0a3;--rule:#3a4044;--amber:#eaaa46}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:12px/1.4 "Helvetica Neue",Arial,sans-serif}
+  #frame{position:fixed;inset:18px 18px 40px;border:1px solid var(--ink);padding:5px}
+  #map{position:absolute;inset:5px;outline:1px solid var(--ink)}
+  #credits{position:fixed;left:18px;right:18px;bottom:12px;font-size:11px;color:var(--dim);display:flex;justify-content:space-between;gap:16px}
+  .mapboxgl-ctrl-logo,.mapboxgl-ctrl-attrib{display:none!important}
+  #card{position:fixed;left:44px;top:42px;width:320px;z-index:5;pointer-events:none;text-shadow:0 0 6px var(--bg),0 0 12px var(--bg),0 0 2px var(--bg)}
+  h1{font:700 22px/1.1 Georgia,"Times New Roman",serif;margin:0 0 10px;letter-spacing:-.01em}
+  .n{font-weight:700;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+  .ramp{display:flex;height:9px;gap:1px;box-shadow:0 0 8px var(--bg)}
+  .ramp span{flex:1}
+  .tix{display:flex;justify-content:space-between;font-size:11px;margin-top:3px;font-variant-numeric:tabular-nums}
+  #note{margin:10px 0 0;font-size:12px;color:var(--ink)}
+  #nav{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:4px 14px;pointer-events:auto;font-size:12px}
+  #nav a{color:var(--dim);text-decoration:none;padding-bottom:1px;border-bottom:1px solid transparent}
+  #nav a:hover{color:var(--ink)}
+  #nav a.on{color:var(--ink);border-bottom-color:var(--amber)}
+  #load{position:fixed;top:0;left:0;height:2px;width:100%;background:var(--amber);transform-origin:left;animation:ld 1.4s ease-in-out infinite;z-index:9}
+  @keyframes ld{0%{transform:scaleX(0)}60%{transform:scaleX(.8)}100%{transform:scaleX(1);opacity:0}}
+  .mapboxgl-popup-content{background:var(--bg);color:var(--ink);border:1px solid var(--ink);border-radius:0;padding:0;box-shadow:none;font:12px/1.35 "Helvetica Neue",Arial,sans-serif;min-width:210px}
+  .mapboxgl-popup-tip,.mapboxgl-popup-close-button{display:none}
+  .pp{padding:9px 12px}
+  .pp .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--amber)}
+  .pp .t{font:700 16px/1.15 Georgia,serif;margin:2px 0 4px}
+  .pp .s{color:var(--dim);font-size:11px}
+  @media(max-width:520px){#card{left:12px;right:12px;top:12px;width:auto}h1{font-size:18px}}
+</style>
+</head>
+<body>
+<div id="frame"><div id="map"></div></div>
+<div id="credits"><span>Signal modelled from the cell masts OpenStreetMap maps within 40 km, plus road access and open sky; not carrier data. Roads, boundaries, masts: © OpenStreetMap contributors.</span><span>Basemap © Mapbox © OpenStreetMap</span></div>
+<div id="load"></div>
+<aside id="card">
+  <h1 id="title">Blind spots</h1>
+  <div class="n">Signal bars</div>
+  <div class="ramp"></div><div class="tix"></div>
+  <p id="note"></p>
+  <nav id="nav"></nav>
+</aside>
+<script>
+const PARKS = [["big-bend","Big Bend"],["yellowstone","Yellowstone"],["glacier","Glacier"],["grand-canyon","Grand Canyon"],["death-valley","Death Valley"]];
+const COLS = ["#686e74","#7a927e","#68ac74","#4cc868","#2ee25a","#19ff6a"];
+const slug = new URLSearchParams(location.search).get("park") || "big-bend";
+const $ = s => document.querySelector(s);
+const pct = x => (x*100 < 10 ? (x*100).toFixed(1) : Math.round(x*100)) + "%";
+$(".ramp").innerHTML = COLS.map(c=>`<span style="background:${c}"></span>`).join("");
+$(".tix").innerHTML = ["0","1","2","3","4","5 bars"].map(t=>`<span>${t}</span>`).join("");
+$("#nav").innerHTML = PARKS.map(([s,n]) => `<a href="?park=${s}"${s===slug?' class="on"':""}>${n}</a>`).join("");
+
+function icon(){
+  const s = 48, c = document.createElement("canvas"); c.width = c.height = s;
+  const g = c.getContext("2d"); g.translate(s/2, s/2); g.lineCap = "round"; g.lineJoin = "round";
+  g.beginPath(); g.arc(0,0,19,0,7); g.fillStyle = "#0d1013"; g.fill(); g.lineWidth = 3.5; g.strokeStyle = "#ece8df"; g.stroke();
+  g.beginPath(); g.moveTo(0,-13); g.lineTo(9,12); g.lineTo(-9,12); g.closePath(); g.moveTo(0,-13); g.lineTo(0,-20); g.stroke();
+  return g.getImageData(0,0,s,s);
+}
+
+fetch("../.env",{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{
+  const m = /^\s*MAPBOX_TOKEN\s*=\s*["']?([^"'\r\n]+)/m.exec(t); if(!m) throw 0; return m[1].trim();
+}).then(async token => {
+  const D = await (await fetch(`data/${slug}/data.json`)).json(), st = D.stats;
+  const short = D.name.replace(" National Park","");
+  document.title = `Blind spots · ${D.name}`;
+  $("#title").textContent = `Blind spots · ${D.name}, ${D.state}`;
+  $("#note").textContent = st.n_masts ? `${pct(st.los)} of the park has line of sight to a mapped cell mast (${st.n_masts} within reach).` : "No cell masts are mapped in OpenStreetMap near this park.";
+  mapboxgl.accessToken = token;
+  const wide = innerWidth > 700;
+  const map = new mapboxgl.Map({container:"map", style:"mapbox://styles/mapbox/dark-v11", bounds:D.bounds,
+    fitBoundsOptions:{padding:{top:wide?20:innerHeight*.3,right:20,bottom:20,left:wide?380:20}}, minZoom:6, maxZoom:14, attributionControl:false});
+  map.on("load", () => {
+    map.addSource("dem", {type:"raster-dem", url:"mapbox://mapbox.mapbox-terrain-dem-v1", tileSize:512});
+    map.addLayer({id:"hill", type:"hillshade", source:"dem", paint:{"hillshade-exaggeration":.55,"hillshade-shadow-color":"#000","hillshade-highlight-color":"#3a4248","hillshade-accent-color":"#1a2024"}}, "land-structure-polygon");
+    map.addSource("blind", {type:"image", url:`data/${slug}/composite.png`, coordinates:D.quad});
+    map.addLayer({id:"blind", type:"raster", source:"blind", paint:{"raster-opacity":["interpolate",["linear"],["zoom"],8,.88,12,.7,14,.5],"raster-resampling":"nearest","raster-fade-duration":250}});
+    map.addSource("park", {type:"geojson", data:D.park});
+    map.addLayer({id:"park-line", type:"line", source:"park", paint:{"line-color":"#ece8df","line-width":["interpolate",["linear"],["zoom"],8,1,13,2.5],"line-dasharray":[3,2]}});
+    map.addSource("routes", {type:"geojson", data:D.routes});
+    const rw = (a,b)=>["interpolate",["linear"],["zoom"],8,a,13,b];
+    map.addLayer({id:"r-paved", type:"line", source:"routes", filter:["==",["get","c"],"paved"], paint:{"line-color":"#ece8df","line-width":rw(.8,3),"line-opacity":.9}});
+    map.addLayer({id:"r-track", type:"line", source:"routes", minzoom:9, filter:["==",["get","c"],"track"], paint:{"line-color":"#c9c3b6","line-width":rw(.4,1.6),"line-dasharray":[2,2],"line-opacity":.75}});
+    map.addLayer({id:"r-trail", type:"line", source:"routes", minzoom:10, filter:["==",["get","c"],"trail"], paint:{"line-color":"#ece8df","line-width":rw(.4,1.4),"line-dasharray":[1,2],"line-opacity":.85}});
+    map.addImage("mast", icon(), {pixelRatio:2});
+    map.addSource("masts", {type:"geojson", data:{type:"FeatureCollection", features:D.masts.map((c,i)=>({type:"Feature",id:i,properties:{},geometry:{type:"Point",coordinates:c}}))}});
+    map.addLayer({id:"halo", type:"circle", source:"masts", paint:{"circle-radius":["interpolate",["linear"],["zoom"],8,9,13,16],"circle-color":"rgba(0,0,0,0)","circle-stroke-color":"#eaaa46","circle-stroke-width":["case",["boolean",["feature-state","hover"],false],3,0]}});
+    map.addLayer({id:"masts", type:"symbol", source:"masts", layout:{"icon-image":"mast","icon-size":["interpolate",["linear"],["zoom"],6,.35,13,.85],"icon-allow-overlap":true},
+      });
+    const pop = new mapboxgl.Popup({closeButton:false, offset:14}); let hov = null;
+    map.on("mousemove","masts", e => {
+      const f = e.features[0]; map.getCanvas().style.cursor = "pointer";
+      if(hov!==f.id){ if(hov!==null) map.setFeatureState({source:"masts",id:hov},{hover:false}); hov = f.id; map.setFeatureState({source:"masts",id:hov},{hover:true}); }
+      pop.setLngLat(f.geometry.coordinates).setHTML(`<div class="pp"><div class="k">Cell mast</div><div class="t">Mapped in OpenStreetMap</div><div class="s">Modelled at 30 m. 5 bars at the tower, fewer with distance and terrain.</div></div>`).addTo(map);
+    });
+    map.on("mouseleave","masts", () => { map.getCanvas().style.cursor = ""; if(hov!==null) map.setFeatureState({source:"masts",id:hov},{hover:false}); hov = null; pop.remove(); });
+    map.once("idle", () => $("#load").remove());
+  });
+  map.on("error", e => { if(e.error && /token|401|403/i.test(e.error.message||"")) $("#load").remove(); });
+}).catch(() => { $("#load").remove(); $("#note").textContent = "No data for this park yet, or MAPBOX_TOKEN missing from ../.env (run python serve.py from the project root)."; });
+</script>
+</body>
+</html>
