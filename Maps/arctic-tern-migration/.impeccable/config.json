@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-11-21T18:42:27.838Z",
+        "reason": "user asked to copy the mapped.earth reference as closely as possible; its map labels are Inter 300, which this page matches. Decided by me from that instruction, not a font-specific confirmation by the user"
+      }
+    ]
+  }
+}
