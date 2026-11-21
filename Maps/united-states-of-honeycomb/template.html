@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>United States of Honeycomb</title>
+<meta name="description" content="Honey bee colonies in the United States drawn as a honeycomb: each filled cell is 5,000 colonies, each hexagon covers 1,250 km². Source: USDA 2022 Census of Agriculture.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3l11 6.5v13L16 29 5 22.5v-13z' fill='%23f2ac2e'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #15110b;
+  --cream: #f8e7bd;
+  --dim: #cdbf9f;
+  --honey: #f2ac2e;
+  --honey-hi: #ffd47a;
+  --comb: #1d1812;
+  --comb-line: #3a3226;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--cream); font-family: "Figtree", system-ui, sans-serif; }
+body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; min-height: 100vh; overflow-x: hidden; }
+header { padding: 28px 40px 0; max-width: 760px; position: relative; z-index: 2; }
+h1 { font-weight: 800; font-size: clamp(2.4rem, 6vw, 4.4rem); line-height: 1; letter-spacing: -0.01em; }
+.sub { margin-top: 14px; font-size: clamp(0.95rem, 1.6vw, 1.15rem); color: var(--dim); line-height: 1.4; }
+.sub sup { font-size: 0.65em; }
+main { position: relative; min-height: 0; }
+#map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#rank { position: absolute; }
+#key { margin-top: 20px; font-size: 1rem; font-weight: 600; }
+#key div { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+#rank { right: 32px; bottom: 64px; width: 280px; z-index: 2; }
+#rank h2 { font-size: 0.95rem; font-weight: 800; margin-bottom: 10px; }
+#rank ol { list-style: none; padding: 0; }
+#rank li { display: grid; grid-template-columns: 84px 1fr 40px; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 600; margin-bottom: 6px; }
+#rank li b { color: var(--honey); text-align: right; font-weight: 800; }
+#rank .gap { font-size: 0.82rem; color: var(--dim); margin: 2px 0 8px; }
+#rank svg { display: block; }
+footer { position: relative; z-index: 2; display: flex; justify-content: space-between; gap: 24px; padding: 0 40px 22px; font-size: 0.8rem; color: var(--dim); line-height: 1.45; }
+footer p { max-width: 560px; }
+footer div { display: flex; flex-direction: column; }
+footer .src { text-align: right; max-width: 380px; }
+#tip { position: fixed; pointer-events: none; z-index: 5; padding: 8px 10px; background: #0d0a06; border: 1px solid var(--comb-line); font-size: 0.82rem; line-height: 1.35; display: none; }
+#tip b { color: var(--honey); }
+@media (max-width: 900px) {
+  header { padding: 20px 16px 0; }
+  body { grid-template-rows: auto auto auto; }
+  main { display: flex; flex-direction: column; min-height: auto; }
+  #map { position: relative; height: 56vw; min-height: 240px; }
+  #rank { position: static; margin: 16px; width: auto; }
+  footer { flex-direction: column; padding: 0 16px 20px; }
+  footer .src { text-align: left; }
+}
+@media (min-width: 901px) {
+  body { display: block; height: 100vh; overflow: hidden; }
+  header { position: absolute; left: 32px; right: 32px; top: 16px; max-width: none; padding: 0; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
+  h1 { font-size: 3rem; white-space: nowrap; }
+  .sub { font-size: 1rem; margin-top: 6px; }
+  #key { margin: 0 0 4px; display: flex; gap: 28px; }
+  #key div { margin: 0; }
+  main { position: absolute; inset: 0; }
+  footer { position: absolute; left: 32px; right: 32px; bottom: 0; padding: 0 0 10px; pointer-events: none; font-size: 0.75rem; }
+  footer p { max-width: none; flex: 1; }
+  footer .src { margin: 0; text-align: right; max-width: none; }
+  footer div { flex-direction: row; gap: 32px; width: 100%; }
+}
+@media (min-width: 901px) and (max-height: 860px) {
+  #top li:nth-child(n+4), #bottom li:first-child { display: none; }
+  .gap { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>United States of Honeycomb</h1>
+    <p class="sub">Each honey cell = 5,000 beehives (3.8 million across the country). Every hexagon covers about 1,250 km²</p>
+  </div>
+  <div id="key" aria-label="Legend">
+    <div><svg width="26" height="26" viewBox="-13 -13 26 26"><path d="M0-12L10.4-6V6L0 12-10.4 6V-6z" fill="#f2ac2e" stroke="#ffd47a"/></svg>= 5,000 beehives</div>
+    <div><svg width="26" height="26" viewBox="-13 -13 26 26"><path d="M0-12L10.4-6V6L0 12-10.4 6V-6z" fill="#1d1812" stroke="#5a4e3a" stroke-width="1.5"/></svg>= empty comb</div>
+  </div>
+</header>
+<main>
+  <canvas id="map" role="img" aria-label="Honeycomb hexagon map of beehives in the United States. Filled honey cells mark honey bee colonies, heaviest in California, Florida, Georgia, Idaho and North Dakota."></canvas>
+  <aside id="rank" aria-label="How full is the comb, by state">
+    <h2>How full is the comb?</h2>
+    <ol id="top"></ol>
+    <p class="gap">...</p>
+    <ol id="bottom"></ol>
+  </aside>
+</main>
+<footer>
+  <div>
+  <p>Colonies are counted in the county where the beekeeper is based, on 31 December 2022, so migratory hives sit with their home operation. Alaska (27% scale) and Hawaii are insets. Suppressed county values are spread evenly over the state's remaining total.</p>
+  <p class="src">Source: USDA National Agricultural Statistics Service, 2022 Census of Agriculture, Table 21. County boundaries: US Census Bureau via us-atlas.</p>
+  </div>
+</footer>
+<div id="tip" role="tooltip"></div>
+<script>
+const D = __DATA__;
+const cv = document.getElementById("map"), ctx = cv.getContext("2d"), tip = document.getElementById("tip");
+const A = D.side, cells = D.cells, st = D.states;
+let minx = 1e12, maxx = -1e12, miny = 1e12, maxy = -1e12;
+for (const [x, y] of cells) { minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y); }
+const bw = maxx - minx + 2 * A, bh = maxy - miny + 2 * A;
+let S = 1, ox = 0, oy = 0, W = 0, Hh = 0, hot = -1, byState = {};
+cells.forEach((c, i) => (byState[c[3]] ||= []).push(i));
+
+function hexPath(cx, cy, r) {
+  ctx.beginPath();
+  for (let k = 0; k < 6; k++) {
+    const a = Math.PI / 180 * (60 * k - 30);
+    ctx[k ? "lineTo" : "moveTo"](cx + r * Math.cos(a), cy + r * Math.sin(a));
+  }
+  ctx.closePath();
+}
+const DUR = 1500;
+let t0 = matchMedia("(prefers-reduced-motion: reduce)").matches ? -DUR : performance.now();
+function draw() {
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  W = r.width; Hh = r.height;
+  cv.width = W * dpr; cv.height = Hh * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const narrow = innerWidth <= 900;
+  const left = narrow ? 8 : 24, right = narrow ? 8 : 24;
+  const top = narrow ? 8 : document.querySelector("header").getBoundingClientRect().bottom + 6;
+  const bot = narrow ? 8 : document.querySelector("footer").getBoundingClientRect().height + 4;
+  S = Math.min((W - left - right) / bw, (Hh - top - bot) / bh);
+  ox = left + Math.max(0, (W - left - (narrow ? right : 300) - bw * S) / 2) + A * S - minx * S; // desktop: centred in the space left of the card, never past it
+  oy = top + (Hh - top - bot - bh * S) / 2 + A * S + maxy * S;
+  const R = A * S * 0.93, t = performance.now() - t0;
+  // comb ripples in west to east (900 ms), then the honey fills in (400 ms)
+  const ease = u => { u = Math.max(0, Math.min(1, u)); return 1 - (1 - u) ** 3; };
+  const gx = c => (c[0] - minx) / (maxx - minx);
+  ctx.fillStyle = "#1d1812"; ctx.strokeStyle = "#3a3226"; ctx.lineWidth = Math.max(0.6, S * A * 0.07);
+  for (const c of cells) if (!c[2]) {
+    const e = ease((t - gx(c) * 700) / 220); if (e <= 0) continue;
+    ctx.globalAlpha = e; hexPath(ox + c[0] * S, oy - c[1] * S, R * (0.55 + 0.45 * e)); ctx.fill(); ctx.stroke();
+  }
+  ctx.strokeStyle = "#ffd47a";
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i]; if (!c[2]) continue;
+    const e = ease((t - 700 - gx(c) * 500) / 260); if (e <= 0) continue;
+    const x = ox + c[0] * S, y = oy - c[1] * S, g = ctx.createLinearGradient(x, y - R, x, y + R);
+    g.addColorStop(0, "#ffc54d"); g.addColorStop(1, "#e08f1f");
+    ctx.globalAlpha = e; ctx.fillStyle = g; hexPath(x, y, R * (0.4 + 0.6 * e)); ctx.fill(); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  if (t < DUR) requestAnimationFrame(draw);
+  if (hot >= 0) {
+    ctx.strokeStyle = "#f8e7bd"; ctx.lineWidth = 1.6;
+    for (const i of byState[hot]) { const c = cells[i]; hexPath(ox + c[0] * S, oy - c[1] * S, R); ctx.stroke(); }
+  }
+}
+function pick(e) {
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  let best = -1, bd = (A * S * 1.1) ** 2;
+  for (let i = 0; i < cells.length; i++) {
+    const dx = ox + cells[i][0] * S - mx, dy = oy - cells[i][1] * S - my, d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+cv.addEventListener("pointermove", e => {
+  const i = pick(e), s = i < 0 ? -1 : cells[i][3];
+  if (s !== hot) { hot = s; draw(); }
+  if (s < 0) { tip.style.display = "none"; return; }
+  const t = st[s], pct = pctFull(t);
+  tip.innerHTML = `<b>${t.name}</b><br>${t.colonies.toLocaleString("en-US")} colonies<br>${fmt(pct)} of the comb filled`;
+  tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - 190) + "px"; tip.style.top = e.clientY + 14 + "px";
+});
+cv.addEventListener("pointerleave", () => { hot = -1; tip.style.display = "none"; draw(); });
+
+const pctFull = t => t.colonies / (D.unit * t.hexes) * 100;
+const fmt = p => p < 1 ? "under 1%" : Math.round(p) + "%";
+function meter(p) {
+  const n = 8, full = p / 100 * n, w = 17;
+  let s = `<svg width="${n * w}" height="16" viewBox="0 0 ${n * w} 16" aria-hidden="true">`;
+  for (let i = 0; i < n; i++) {
+    const f = Math.max(0, Math.min(1, full - i)), cx = i * w + 8.5, id = "m" + Math.random().toString(36).slice(2);
+    const hx = `M${cx} 1.5L${cx + 6.5} 5.2V10.8L${cx} 14.5 ${cx - 6.5} 10.8V5.2z`;
+    s += `<defs><clipPath id="${id}"><rect x="${cx - 7}" y="${15 - 15 * f}" width="14" height="${15 * f}"/></clipPath></defs>` +
+      `<path d="${hx}" fill="#1d1812" stroke="#5a4e3a"/>` + (f > 0 ? `<path d="${hx}" fill="#f2ac2e" clip-path="url(#${id})"/>` : "");
+  }
+  return s + "</svg>";
+}
+const ranked = st.filter(t => t.hexes >= 25).map(t => ({ ...t, p: pctFull(t) })).sort((a, b) => b.p - a.p); // tiny states swing too much on a few hexes
+const row = t => `<li><span>${t.name}</span>${meter(t.p)}<b>${t.p < 1 ? "<1%" : Math.round(t.p) + "%"}</b></li>`;
+document.getElementById("top").innerHTML = ranked.slice(0, 5).map(row).join("");
+document.getElementById("bottom").innerHTML = ranked.slice(-3).map(row).join("");
+new ResizeObserver(draw).observe(cv);
+draw();
+</script>
+</body>
+</html>
