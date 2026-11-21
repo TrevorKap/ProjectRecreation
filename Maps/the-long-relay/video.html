@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Long Relay, video</title>
+<meta name="description" content="Seven inventions from four continents, linked in one route, rendered frame by frame for video.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<style>
+  :root{ --ink:#1F2428; --soft:#4F5960; --water:#D9E3E8; --accent:#A8442A; }
+  html,body{ margin:0; width:1080px; height:1350px; overflow:hidden; background:var(--water); color:var(--ink); font-family:Lato,sans-serif; -webkit-font-smoothing:antialiased; }
+  #c{ position:absolute; left:0; top:0; }
+  #card{ position:absolute; left:48px; right:48px; bottom:56px; box-sizing:border-box; background:#fff; border:2px solid var(--ink); padding:24px 28px; overflow:hidden; }
+  #cardHead{ font-weight:900; font-size:32px; line-height:36px; padding-bottom:12px; border-bottom:2px solid var(--ink); margin-bottom:16px; }
+  #bodies{ position:relative; }
+  .body{ position:absolute; left:0; right:0; top:0; opacity:0; }
+  .big{ font-weight:900; font-size:112px; line-height:1; letter-spacing:-.015em; color:var(--accent); }
+  .big.two{ font-size:92px; line-height:1.04; }
+  .body p.lede{ font-size:32px; line-height:44px; color:var(--soft); margin:12px 0 0; }
+  #top{ position:relative; height:152px; }
+  #sN{ position:absolute; left:0; top:-8px; width:104px; font-weight:900; font-size:136px; line-height:1; color:var(--accent); letter-spacing:-.03em; }
+  #meta{ position:absolute; left:112px; top:8px; width:600px; }
+  #sName{ font-weight:900; font-size:48px; line-height:52px; letter-spacing:-.01em; }
+  #sWhere{ font-size:26px; line-height:32px; color:var(--soft); margin-top:8px; }
+  #sImg{ position:absolute; right:0; top:0; width:152px; height:152px; object-fit:cover; border:1px solid var(--ink); display:block; }
+  .row{ position:relative; padding-left:116px; margin-top:12px; opacity:0; }
+  .row b{ position:absolute; left:0; top:0; font-weight:900; font-size:26px; line-height:34px; color:var(--accent); }
+  .row p{ margin:0; font-size:26px; line-height:34px; }
+  #legend{ margin-top:16px; display:flex; gap:28px; align-items:center; border-top:1px solid rgba(31,36,40,.3); padding-top:12px; font-size:22px; line-height:28px; color:var(--soft); }
+  #legend span{ display:flex; align-items:center; gap:8px; white-space:nowrap; }
+  #legend svg{ display:block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1350"></canvas>
+<div id="card">
+  <div id="cardHead">Seven inventions. One route.</div>
+  <div id="bodies">
+    <div class="body" id="introBody"><div class="big">5,300 years</div><p class="lede">separate the first writing from the first pair of riveted jeans.</p></div>
+    <div class="body" id="stopBody">
+      <div id="top"><div id="sN"></div><div id="meta"><div id="sName"></div><div id="sWhere"></div></div><img id="sImg" src="img/cuneiform.jpg" alt="Cuneiform clay tablet"></div>
+      <div class="row" id="r1"><b>What</b><p></p></div>
+      <div class="row" id="r2"><b>How</b><p></p></div>
+      <div class="row" id="r3"><b>Impact</b><p></p></div>
+    </div>
+    <div class="body" id="finBody"><div class="big two">What would you add?</div><p class="lede">Name the next stop.</p></div>
+  </div>
+  <div id="legend">
+    <span><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" fill="#1F2428"/></svg>Where it began</span>
+    <span><svg width="36" height="20" viewBox="0 0 36 20"><line x1="0" x2="36" y1="10" y2="10" stroke="#A8442A" stroke-width="4"/></svg>Leg just travelled</span>
+    <span><svg width="36" height="20" viewBox="0 0 36 20"><line x1="0" x2="36" y1="10" y2="10" stroke="#1F2428" stroke-width="2.4" opacity=".8"/></svg>Route so far</span>
+  </div>
+</div>
+<script>
+var W = 1080, H = 1350, MAPY = 350, VIEW_W = 1040, VIEW_H = 640;
+var PT = [
+ {n:1,name:"Cuneiform writing",label:"Mesopotamia",where:"Mesopotamia, Iraq · c. 3400 BCE",lon:45.64,lat:31.32,img:"img/cuneiform.jpg",credit:"Xerxes cuneiform inscription, Van Fortress, Turkey",
+  box:[26,16,66,46],
+  what:"The earliest known writing, first used in Sumer to keep track of grain and livestock.",
+  how:"A scribe pressed a cut reed into wet clay, leaving wedge-shaped marks, then dried or baked the tablet.",
+  impact:"Contracts and laws could outlast the people who made them. Akkadian and Hittite scribes borrowed the script."},
+ {n:2,name:"Papyrus",label:"Egypt",where:"Egypt · c. 3000 BCE",lon:31.25,lat:29.85,img:"img/papyrus.jpg",credit:"Papyrus reed, Cyperus papyrus",
+  box:[12,14,52,44],
+  what:"A writing sheet made from the papyrus reed that grows in the Nile delta.",
+  how:"Stems were sliced into strips, laid in two crossing layers, then pressed and dried. Sheets were joined into scrolls.",
+  impact:"It carried letters and books around the Mediterranean for thousands of years. The word paper comes from it."},
+ {n:3,name:"Democracy",label:"Athens",where:"Athens, Greece · c. 508 BCE",lon:23.73,lat:37.98,img:"img/democracy.png",credit:"Pericles' funeral oration, painted by Philipp Foltz",
+  box:[4,26,44,50],
+  what:"Rule by citizens instead of a king. Cleisthenes' reforms gave Athenian men a direct vote in the assembly.",
+  how:"Citizens voted by show of hands, and many officials and jurors were picked by lot with a stone allotment machine.",
+  impact:"Women and enslaved people could not vote, but the idea that power needs consent outlived the city."},
+ {n:4,name:"Gunpowder",label:"China",where:"China · 9th century CE",lon:108.95,lat:34.27,img:"img/gunpowder.jpg",credit:"Black powder: charcoal, sulfur and saltpeter",
+  box:[80,12,135,52],
+  what:"The first chemical explosive, a mix of saltpeter, sulfur and charcoal.",
+  how:"Alchemists chasing an elixir of life mixed the three and found it burned fiercely. Rockets and bombs followed.",
+  impact:"It spread west across Eurasia. Cannon changed how walls were attacked, and the same mixture still fills fireworks."},
+ {n:5,name:"Concrete",label:"Rome",where:"Rome, Italy · from c. 200 BCE",lon:12.50,lat:41.90,img:"img/concrete.jpg",credit:"The Pantheon's coffered concrete dome, Rome",
+  box:[-8,30,32,52],
+  what:"A pourable stone made from lime, volcanic ash and rubble.",
+  how:"Builders packed the wet mix into wooden forms and let it cure. The ash let some mixes harden even underwater.",
+  impact:"It made domes and aqueducts cheap to build. The Pantheon's dome, about 43 m wide, has stood for 1,900 years."},
+ {n:6,name:"Coffee",label:"Kaffa highlands",where:"Kaffa highlands, Ethiopia · c. 850 CE (legend)",lon:36.17,lat:7.27,img:"img/coffee.jpg",credit:"Brewed coffee, descended from the Kaffa highland shrub",
+  box:[18,-8,58,24],
+  what:"A drink from the roasted seeds of the coffee shrub, native to the Ethiopian highlands.",
+  how:"The red fruit's seeds are dried, roasted, ground and steeped in hot water. Yemen was brewing it by the 1400s.",
+  impact:"Coffeehouses became places to trade news and argue. Lloyd's of London began in one."},
+ {n:7,name:"Denim jeans",label:"San Francisco",where:"San Francisco, United States · 1873 CE",lon:-122.42,lat:37.77,img:"img/jeans.jpg",credit:"A pair of blue jeans",
+  box:[-140,20,-95,50],
+  what:"Cotton work trousers reinforced with copper rivets, patented on 20 May 1873.",
+  how:"Tailor Jacob Davis riveted torn pocket corners, then partnered with merchant Levi Strauss to file the patent.",
+  impact:"Miners and ranchers wore them first. By the 1950s they were teenage uniform, and US troops had carried them to Europe."}
+];
+var N = PT.length;
+var S0 = 4.8, DUR = 10, TRAVEL = 1.3, ROW_AT = [1.3, 3.8, 6.2], EXIT = 0.4;
+var T_ZOUT = S0 + DUR*N, T_FIN = T_ZOUT + 1.6, T_END = T_FIN + 6.4;
+var SEG0 = 0.4, SEGD = 0.55, SEGGAP = 0.55;
+var WBOX = [-140,-50,170,78];
+var BASE_CREDIT = "Outlines: Natural Earth. Photos: Wikimedia Commons. Dates are common scholarly estimates.";
+
+var SCHED = [[0,"W"],[S0-0.6,"W"]];
+for(var k=0;k<N;k++){ SCHED.push([S0+DUR*k+TRAVEL, k]); SCHED.push([S0+DUR*(k+1), k]); }
+SCHED.push([T_ZOUT+1.5,"W"]); SCHED.push([T_END+1,"W"]);
+
+var cv = document.getElementById("c"), ctx = cv.getContext("2d");
+var proj = d3.geoNaturalEarth1(), land = null, KF = {};
+window.READY = false;
+var clamp = function(x){ return Math.max(0, Math.min(1, x)); };
+var easeOut = function(x){ x = clamp(x); return 1 - Math.pow(1-x, 3); };
+var easeIO = function(x){ x = clamp(x); return x<.5 ? 4*x*x*x : 1-Math.pow(-2*x+2,3)/2; };
+
+function keyframe(b){
+  var edge = []; for(var i=0;i<=20;i++){ var a=b[0]+(b[2]-b[0])*i/20, c=b[1]+(b[3]-b[1])*i/20; edge.push([a,b[1]],[a,b[3]],[b[0],c],[b[2],c]); }
+  var tmp = d3.geoNaturalEarth1().scale(100).translate([0,0]).center([0,0]);
+  var bb = d3.geoPath(tmp).bounds({type:"MultiPoint",coordinates:edge});
+  var sc = 100*Math.min(VIEW_W/(bb[1][0]-bb[0][0]), VIEW_H/(bb[1][1]-bb[0][1]));
+  return {s:sc, c:tmp.invert([(bb[0][0]+bb[1][0])/2,(bb[0][1]+bb[1][1])/2])};
+}
+function camAt(t){
+  var i = 0; while(i < SCHED.length-2 && SCHED[i+1][0] <= t) i++;
+  var a = SCHED[i], b = SCHED[i+1], ka = KF[a[1]], kb = KF[b[1]];
+  var u = a[1]===b[1] ? 0 : easeIO((t - a[0])/(b[0] - a[0]));
+  return {s:Math.exp(Math.log(ka.s)*(1-u)+Math.log(kb.s)*u), c:[ka.c[0]*(1-u)+kb.c[0]*u, ka.c[1]*(1-u)+kb.c[1]*u], hold:a[1]===b[1] ? a[1] : null};
+}
+function setProj(cam){ proj.scale(cam.s).center(cam.c).translate([W/2,MAPY]); }
+function partial(I, p){ var n = Math.max(2, Math.round(p*40)+1), o = []; for(var k=0;k<n;k++) o.push(I(p*k/(n-1))); return o; }
+var SEG = []; function buildSegs(){ for(var i=0;i<N-1;i++){ var a=[PT[i].lon,PT[i].lat], b=[PT[i+1].lon,PT[i+1].lat]; SEG.push({a:a,b:b,I:d3.geoInterpolate(a,b),s:SEG0+i*SEGGAP}); } }
+
+var el = {
+  card: document.getElementById("card"), head: document.getElementById("cardHead"), legend: document.getElementById("legend"),
+  intro: document.getElementById("introBody"), stop: document.getElementById("stopBody"), fin: document.getElementById("finBody"), bodies: document.getElementById("bodies"),
+  sN: document.getElementById("sN"), sName: document.getElementById("sName"), sWhere: document.getElementById("sWhere"), sImg: document.getElementById("sImg"),
+  rows: [document.getElementById("r1"), document.getElementById("r2"), document.getElementById("r3")]
+};
+function setStop(k){
+  if(el.stop.dataset.k === String(k)) return; el.stop.dataset.k = k; var p = PT[k];
+  el.sN.textContent = p.n; el.sName.textContent = p.name; el.sWhere.textContent = p.where; el.sImg.src = p.img; el.sImg.alt = p.credit;
+  el.rows[0].querySelector("p").textContent = p.what; el.rows[1].querySelector("p").textContent = p.how; el.rows[2].querySelector("p").textContent = p.impact;
+}
+// card height follows the content, anchored to the bottom edge so it grows upward
+var BH = {intro:0, stop:0, fin:0}, CHROME = 0;
+function measure(){
+  el.intro.style.opacity = el.stop.style.opacity = el.fin.style.opacity = 1; el.rows.forEach(function(r){ r.style.opacity = 1; });
+  BH.intro = el.intro.offsetHeight; BH.fin = el.fin.offsetHeight;
+  BH.stop = 0; PT.forEach(function(p,k){ el.stop.dataset.k = ""; setStop(k); var r3 = el.rows[2]; BH.stop = Math.max(BH.stop, r3.offsetTop + r3.offsetHeight); });
+  CHROME = el.card.offsetHeight - el.bodies.offsetHeight;
+  el.intro.style.opacity = el.stop.style.opacity = el.fin.style.opacity = 0; el.rows.forEach(function(r){ r.style.opacity = 0; });
+}
+function bodiesH(t){
+  var a = BH.intro, b = BH.stop, c = BH.fin;
+  var u1 = easeIO((t - (S0-0.6))/0.6), u2 = easeIO((t - T_ZOUT)/0.8);
+  var h = a + (b-a)*u1; return h + (c-h)*u2;
+}
+
+function renderFrame(t){
+  el.bodies.style.height = bodiesH(t) + "px";
+  el.card.style.height = "auto";
+  var cardTop = H - 56 - (CHROME + bodiesH(t)); MAPY = cardTop/2 - 12; // centre the map in the space the card leaves
+  var cam = camAt(t); setProj(cam);
+  var f = cam.s/KF.W.s, zs = Math.min(2.4, Math.sqrt(f)), path = d3.geoPath(proj, ctx);
+  ctx.fillStyle = "#D9E3E8"; ctx.fillRect(0,0,W,H);
+  ctx.beginPath(); path(land); ctx.fillStyle = "#BCCBD3"; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.4)"; ctx.lineWidth = .6; ctx.stroke();
+
+  var cur = -1; for(var k=0;k<N;k++){ if(t >= S0 + DUR*k && t < S0 + DUR*(k+1)) cur = k; }
+  ctx.lineCap = "round"; ctx.globalAlpha = 1;
+  SEG.forEach(function(sg){
+    var p = easeOut((t - sg.s)/SEGD); if(p <= 0) return;
+    var geo = {type:"LineString",coordinates: p >= 1 ? [sg.a, sg.b] : partial(sg.I, p)};
+    ctx.strokeStyle = "#1F2428"; ctx.globalAlpha = 0.8; ctx.lineWidth = 2.4*zs; ctx.beginPath(); path(geo); ctx.stroke();
+  });
+  if(cur > 0){
+    var sg = SEG[cur-1], p = easeIO((t - (S0 + DUR*cur))/TRAVEL);
+    if(p > 0){ ctx.strokeStyle = "#A8442A"; ctx.globalAlpha = 1; ctx.lineWidth = 4.4*zs; ctx.beginPath(); path({type:"LineString",coordinates: p >= 1 ? [sg.a, sg.b] : partial(sg.I, p)}); ctx.stroke(); }
+  }
+  ctx.globalAlpha = 1;
+
+  var rBase = 6 + 9*clamp((zs - 1)/0.9);
+  PT.forEach(function(d, i){
+    var tIn = i === 0 ? 0.2 : SEG[i-1].s + SEGD*0.7;
+    var s = easeOut((t - tIn)/0.35); if(s <= 0) return;
+    var xy = proj([d.lon,d.lat]), on = cur === i, r = rBase*s*(on?1.25:1);
+    var vis = clamp((xy[1]-24)/24)*clamp((cardTop - 24 - xy[1])/24); if(vis <= 0) return;
+    ctx.globalAlpha = vis;
+    if(on){ ctx.beginPath(); ctx.arc(xy[0],xy[1],r+7,0,6.2832); ctx.strokeStyle = "#A8442A"; ctx.lineWidth = 2.4; ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(xy[0],xy[1],r,0,6.2832); ctx.fillStyle = on ? "#A8442A" : "#1F2428"; ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = "#FFFFFF"; ctx.stroke();
+    if(rBase > 11){ ctx.font = "900 " + Math.round(r*1.05) + "px Lato"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#FFFFFF"; ctx.fillText(d.n, xy[0], xy[1]+1); }
+    ctx.globalAlpha = 1;
+    var la = clamp((zs - 1.35)/0.5)*s*vis;
+    if(la > 0 && xy[0] > 8 && xy[0] < W-8){
+      var txt = d.label.toUpperCase(); ctx.font = "700 22px Lato"; ctx.letterSpacing = "1.6px";
+      var tw = ctx.measureText(txt).width, left = xy[0] + r + 9 + tw > W - 10; ctx.textBaseline = "alphabetic"; ctx.textAlign = left ? "right" : "left"; ctx.lineJoin = "round"; ctx.globalAlpha = la;
+      var lx = xy[0] + (left ? -(r+10) : (r+10)), ly = xy[1] + 8;
+      ctx.lineWidth = 4; ctx.strokeStyle = "#D9E3E8"; ctx.strokeText(txt, lx, ly); ctx.fillStyle = on ? "#A8442A" : "#1F2428"; ctx.fillText(txt, lx, ly); ctx.globalAlpha = 1; ctx.letterSpacing = "0px";
+    }
+  });
+
+  var introA = t < 4.5 ? clamp((4.5 - t)/0.4) : 0; el.intro.style.opacity = introA;
+  if(cur >= 0){
+    setStop(cur); var bt = t - (S0 + DUR*cur), exit = clamp((DUR - bt)/EXIT);
+    el.stop.style.opacity = Math.min(clamp((bt - 0.55)/0.4), exit);
+    el.rows.forEach(function(r, j){ var a = easeOut((bt - ROW_AT[j])/0.45); r.style.opacity = a * exit; r.style.transform = "translateY(" + ((1-a)*12) + "px)"; });
+  } else el.stop.style.opacity = 0;
+  el.fin.style.opacity = t >= T_FIN ? clamp((t - T_FIN)/0.3) : 0;
+
+  var cr = cur >= 0 ? "Photo: " + PT[cur].credit + ", Wikimedia Commons" : BASE_CREDIT;
+  ctx.font = "400 18px Lato"; ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round"; ctx.lineWidth = 4; ctx.strokeStyle = "#D9E3E8"; ctx.fillStyle = "#4F5960";
+  ctx.textAlign = "left"; ctx.strokeText(cr, 48, 1332); ctx.fillText(cr, 48, 1332);
+  ctx.textAlign = "right"; ctx.font = "700 18px Lato"; ctx.strokeText("Trevor Kapuvari", 1032, 1332); ctx.fillText("Trevor Kapuvari", 1032, 1332);
+}
+window.renderFrame = renderFrame;
+window.T_END = T_END;
+window.audit = function(){
+  var out = [];
+  PT.forEach(function(p, k){ el.stop.dataset.k = ""; setStop(k); el.stop.style.opacity = 1; el.rows.forEach(function(r){ r.style.opacity = 1; r.style.transform = "none"; });
+    out.push({k:k+1, rowsBottom:el.rows[2].offsetTop + el.rows[2].offsetHeight, stopBodyH:BH.stop, cardTop:Math.round(H - 56 - (CHROME + BH.stop)),
+      nameLines:Math.round(el.sName.offsetHeight/52), lines:el.rows.map(function(r){ return Math.round(r.querySelector("p").offsetHeight/34); })}); });
+  return {chrome:CHROME, heights:BH, stops:out};
+};
+
+Promise.all([
+  fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(function(r){ return r.json(); }),
+  document.fonts.load("900 56px Lato"), document.fonts.load("700 22px Lato"), document.fonts.load("400 26px Lato")
+]).then(function(v){
+  land = topojson.feature(v[0], v[0].objects.countries);
+  KF.W = keyframe(WBOX); PT.forEach(function(p,i){ KF[i] = keyframe(p.box); });
+  buildSegs();
+  var imgs = PT.map(function(p){ return new Promise(function(res){ var im = new Image(); im.onload = im.onerror = res; im.src = p.img; }); });
+  return Promise.all(imgs);
+}).then(function(){ measure(); renderFrame(0); window.READY = true; });
+</script>
+</body>
+</html>
