@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>If the transplants left, New York</title>
+<meta name="description" content="Map of how much smaller each New York City neighborhood would be without residents born in another state, from ACS 2020-24 place-of-birth data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f7f9;--ink:#16181d;--mute:#5d6572;--line:#c3c8d0;--hot:#b8360c}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:Barlow,system-ui,sans-serif;overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%}
+.ghost{fill:#e4e8ed;stroke:#a3abb7;stroke-width:.8;stroke-dasharray:3 2}
+.nta{stroke:#fff;stroke-width:.8;vector-effect:non-scaling-stroke;transition:transform 1.6s cubic-bezier(.6,0,.2,1),fill .3s}
+.nta.hover{stroke:var(--ink);stroke-width:1.4}
+.nta.np{fill:#cdd3dc}
+#card{position:absolute;left:24px;top:24px;width:min(360px,calc(100vw - 48px));background:#fff;border:1px solid var(--line);padding:20px}
+#card h1{font-size:30px;line-height:1.05;font-weight:700;letter-spacing:-.01em}
+#lead{margin-top:12px;font-size:16px;line-height:1.4}
+#lead b{font-weight:600;color:var(--hot)}
+.btns{display:flex;margin-top:16px;border:1px solid var(--ink)}
+.btns button{flex:1;font:600 14px Barlow,sans-serif;padding:9px 6px;background:#fff;color:var(--ink);border:0;cursor:pointer}
+.btns button+button{border-left:1px solid var(--ink)}
+.btns button[aria-pressed=true]{background:var(--ink);color:#fff}
+.btns button:focus-visible{outline:2px solid var(--hot);outline-offset:-4px}
+#go{margin-top:8px}
+#pop{margin-top:14px;display:flex;align-items:baseline;gap:8px}
+#num{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+#cap{font-size:14px;color:var(--mute)}
+#def{margin-top:14px;font-size:13px;line-height:1.45;color:var(--mute)}
+#top{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;font-size:13px}
+#top h2{font-size:13px;font-weight:600;margin-bottom:4px}
+#top div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+#top span:last-child{font-variant-numeric:tabular-nums;color:var(--hot);font-weight:600}
+#legend{position:absolute;right:24px;bottom:28px;width:min(300px,calc(100vw - 48px));font-size:13px}
+#legend .t{font-weight:600;margin-bottom:6px}
+#legend .bins{display:flex}
+#legend .bins i{flex:1;height:10px}
+#legend .lb{display:flex;margin-top:3px;color:var(--mute)}
+#legend .lb span{flex:1}
+#legend .gh{margin-top:10px;display:flex;align-items:center;gap:8px;color:var(--mute)}
+#legend .gh svg{flex:none}
+#src{position:absolute;left:24px;bottom:14px;font-size:12px;color:var(--mute);max-width:360px}
+#tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--ink);padding:10px 12px;font-size:13px;line-height:1.45;min-width:220px;display:none}
+#tip h3{font-size:15px;font-weight:700;line-height:1.2}
+#tip .bo{color:var(--mute);margin-bottom:6px}
+#tip table{width:100%;border-collapse:collapse}
+#tip td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+#tip tr.k td:last-child{color:var(--hot)}
+@media(max-width:700px){#card{padding:14px}#card h1{font-size:24px}#top,#def,#src{display:none}#legend{right:16px;bottom:16px}}
+</style>
+</head>
+<body>
+<svg id="map" role="img" aria-label="Map of New York City neighborhoods. Press the button to shrink each neighborhood by the share of residents born in another state."></svg>
+<section id="card">
+  <h1>If the transplants left</h1>
+  <p id="lead"></p>
+  <div class="btns" role="group" aria-label="Who counts as a transplant">
+    <button id="d0" aria-pressed="true">Born in another state</button>
+    <button id="d1" aria-pressed="false">Anyone not born in NY</button>
+  </div>
+  <p id="pop"><span id="num"></span><span id="cap">residents</span></p>
+  <div class="btns" id="go"><button id="shrink" aria-pressed="true">Pause animation</button></div>
+  <p id="def"></p>
+  <div id="top"></div>
+</section>
+<div id="legend"></div>
+<p id="src">Data: US Census Bureau ACS 2020-24 5-year, table B05002, census tracts rolled up to 2020 neighborhood tabulation areas. Boundaries: NYC Planning.</p>
+<div id="tip"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+/*DATA*/</script>
+<script>
+const fmt=d3.format(',');
+const MODES=[
+ {key:'s',lead:(a,t)=>`About <b>1 in ${Math.round(1/a)}</b> New Yorkers was born in another US state. Take them out and the city drops by about ${fmt(Math.round(t/1e4)*1e4)} people.`,
+  def:'Here a transplant is a resident born in a US state other than New York. Online usage is looser: usually someone who grew up outside the five boroughs and has lived here under 10 to 15 years. The Census cannot see how long anyone has lived here or tell Buffalo from the Bronx, so people born upstate or on Long Island count as natives, and long-settled out-of-staters count as transplants.',
+  noun:'Born in another state'},
+ {key:'x',lead:(a,t)=>`Count immigrants too and <b>${Math.round(a*100)}%</b> of New Yorkers were born outside New York State. Without them the city would lose about ${fmt(Math.round(t/1e5)*1e5)} people.`,
+  def:'This version counts everyone not born in New York State, including the 3.1 million foreign-born residents. Most New Yorkers do not use "transplant" for immigrants, so treat it as an upper bound on how many residents arrived from elsewhere.',
+  noun:'Born outside New York'}];
+NTA.features.forEach(f=>{const p=f.properties;p.x=p.s+p.f});
+let mode=0,shrunk=false;
+const svg=d3.select('#map');
+const cols=['#b9c1cc','#f1c9b4','#e69a72','#d0602f','#9c2c06'],bins=[0.05,0.1,0.2,0.3];
+const colorOf=s=>cols[s<bins[0]?0:s<bins[1]?1:s<bins[2]?2:s<bins[3]?3:4];
+const share=p=>p.p?p[MODES[mode].key]/p.p:0;
+let path,gMain;
+function layout(){
+  const w=innerWidth,h=innerHeight;svg.attr('viewBox',`0 0 ${w} ${h}`);
+  const pad=w<700?{l:10,r:10,t:230,b:90}:{l:400,r:40,t:30,b:40};
+  const proj=d3.geoMercator().fitExtent([[pad.l,pad.t],[w-pad.r,h-pad.b]],NTA);
+  path=d3.geoPath(proj);
+  svg.selectAll('*').remove();
+  const gGhost=svg.append('g');gMain=svg.append('g');
+  gGhost.selectAll('path').data(NTA.features).join('path').attr('class','ghost').attr('d',path);
+  gMain.selectAll('path').data(NTA.features).join('path').attr('class',d=>'nta'+(d.properties.t!=='0'?' np':'')).attr('d',path)
+    .each(function(d){const c=path.centroid(d);this.style.transformOrigin=c[0]+'px '+c[1]+'px'})
+    .on('mousemove',onMove).on('mouseleave',onLeave);
+  paint();
+}
+let stagger=0;
+const scaleOf=p=>shrunk&&p.t==='0'?Math.sqrt(1-share(p)):1;
+function paint(){
+  gMain.selectAll('path').style('fill',d=>d.properties.t==='0'?colorOf(share(d.properties)):null)
+    .style('transition-delay',d=>(1-share(d.properties))*.9+'s')
+    .style('transform',d=>`scale(${scaleOf(d.properties)})`);
+  tween();
+}
+function onMove(e,d){
+  const p=d.properties;d3.select(this).classed('hover',true).raise();
+  const tip=document.getElementById('tip');
+  if(p.t!=='0'||p.p<500){tip.innerHTML=`<h3>${p.n}</h3><div class="bo">${p.b}, mostly non-residential</div>`}
+  else{const s=share(p),t=p[MODES[mode].key];
+    tip.innerHTML=`<h3>${p.n}</h3><div class="bo">${p.b}</div><table>
+    <tr><td>Residents now</td><td>${fmt(p.p)}</td></tr>
+    <tr><td>${MODES[mode].noun}</td><td>${fmt(t)}</td></tr>
+    <tr><td>Without them</td><td>${fmt(p.p-t)}</td></tr>
+    <tr class="k"><td>Smaller by</td><td>${Math.round(s*100)}%</td></tr></table>`}
+  tip.style.display='block';
+  const r=tip.getBoundingClientRect();let x=e.clientX+16,y=e.clientY+16;
+  if(x+r.width>innerWidth-8)x=e.clientX-r.width-16;if(y+r.height>innerHeight-8)y=e.clientY-r.height-16;
+  tip.style.left=x+'px';tip.style.top=y+'px';
+}
+function onLeave(){d3.selectAll('.nta.hover').classed('hover',false);document.getElementById('tip').style.display='none'}
+function text(){
+  const key=MODES[mode].key;let P=0,T=0;NTA.features.forEach(f=>{P+=f.properties.p;T+=f.properties[key]});
+  document.getElementById('lead').innerHTML=MODES[mode].lead(T/P,T);
+  document.getElementById('def').textContent=MODES[mode].def;
+  const rows=NTA.features.filter(f=>f.properties.t==='0'&&f.properties.p>=4000).map(f=>[f.properties.n,f.properties[key]/f.properties.p]).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  document.getElementById('top').innerHTML='<h2>Neighborhoods that would shrink most</h2>'+rows.map(r=>`<div><span>${r[0]}</span><span>${Math.round(r[1]*100)}%</span></div>`).join('');
+  document.getElementById('legend').innerHTML=`<div class="t">Share of residents who would leave</div><div class="bins">${cols.map(c=>`<i style="background:${c}"></i>`).join('')}</div>
+   <div class="lb">${['under 5%','5','10','20','30%+'].map(x=>`<span>${x}</span>`).join('')}</div>
+   <div class="gh"><svg width="26" height="14" aria-hidden="true"><rect x=".5" y=".5" width="25" height="13" fill="none" stroke="#9aa2ae" stroke-dasharray="2 2"/><rect x="6" y="3" width="14" height="8" fill="#d0602f"/></svg><span>Dashed outline is today's footprint. The shape inside is the neighborhood without them.</span></div>`;
+}
+let shown=null,raf;
+function totals(){const key=MODES[mode].key;let P=0,T=0;NTA.features.forEach(f=>{P+=f.properties.p;T+=f.properties[key]});return[P,T]}
+function tween(){
+  const[P,T]=totals(),to=shrunk?P-T:P,from=shown==null?to:shown,t0=performance.now(),dl=900,du=1700;
+  cancelAnimationFrame(raf);
+  (function f(now){const k=Math.min(1,Math.max(0,(now-t0-dl)/du)),e=1-Math.pow(1-k,3);
+    shown=from+(to-from)*e;document.getElementById('num').textContent=fmt(Math.round(shown));
+    document.getElementById('cap').textContent=shrunk?'residents without them':'residents today';
+    if(k<1)raf=requestAnimationFrame(f)})(t0);
+}
+let timer;
+function play(){clearInterval(timer);timer=setInterval(()=>{shrunk=!shrunk;paint()},5200)}
+function setMode(m){mode=m;['d0','d1'].forEach((id,i)=>document.getElementById(id).setAttribute('aria-pressed',i===m));text();paint()}
+document.getElementById('d0').onclick=()=>setMode(0);
+document.getElementById('d1').onclick=()=>setMode(1);
+const sb=document.getElementById('shrink');
+sb.onclick=()=>{const on=sb.getAttribute('aria-pressed')!=='true';sb.setAttribute('aria-pressed',on);sb.textContent=on?'Pause animation':'Play animation';on?play():clearInterval(timer)};
+addEventListener('resize',layout);
+text();layout();setTimeout(()=>{shrunk=true;paint();play()},1200);
+</script>
+</body>
+</html>
