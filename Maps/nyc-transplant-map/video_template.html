@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>If the transplants left (video scene)</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f7f9;--ink:#16181d;--mute:#5d6572;--hot:#b8360c}
+*{box-sizing:border-box;margin:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Barlow,sans-serif}
+svg{position:absolute;left:0;top:0}
+.ghost{fill:#e4e8ed;stroke:#a3abb7;stroke-width:1.2;stroke-dasharray:4 3}
+.nta{stroke:#fff;stroke-width:1}
+.t{position:absolute;left:60px;right:60px}
+#h1{top:90px;font-size:84px;font-weight:700;line-height:1;letter-spacing:-1.5px}
+#cap{top:196px;font-size:36px;line-height:1.3;max-width:900px;color:var(--ink)}
+#cap b{color:var(--hot);font-weight:600}
+#cnt{top:1560px}
+#num{font-size:112px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-2px}
+#lab{font-size:30px;color:var(--mute);margin-top:4px}
+#def{top:1560px;font-size:31px;line-height:1.38;color:var(--ink);opacity:0}
+#leg{top:1745px;font-size:22px;color:var(--mute)}
+#leg .bins{display:flex;width:520px}
+#leg i{flex:1;height:16px}
+#leg .lb{display:flex;width:520px;margin-top:4px}
+#leg .lb span{flex:1}
+#leg .gh{position:absolute;left:600px;top:0;width:360px;line-height:1.3}
+#src{bottom:44px;font-size:19px;color:var(--mute)}
+.co{position:absolute;background:#fff;border:2px solid var(--ink);padding:8px 12px;font-size:28px;font-weight:600;line-height:1.1;white-space:nowrap}
+.co em{font-style:normal;color:var(--hot);margin-left:8px}
+</style>
+</head>
+<body>
+<svg id="map" width="1080" height="1920" viewBox="0 0 1080 1920"></svg>
+<div class="t" id="h1">If the transplants left</div>
+<div class="t" id="cap"></div>
+<div id="cos"></div>
+<div class="t" id="cnt"><div id="num"></div><div id="lab"></div></div>
+<div class="t" id="def"></div>
+<div class="t" id="leg"></div>
+<div class="t" id="src">Data: US Census Bureau ACS 2020-24, table B05002, by census tract. Boundaries: NYC Planning.</div>
+<script src="d3.min.js"></script>
+<script>
+/*DATA*/</script>
+<script>
+const fmt=d3.format(',');
+NTA.features.forEach(f=>{const p=f.properties;p.x=p.s+p.f});
+const KEY=['s','x'];
+const cols=['#b9c1cc','#f1c9b4','#e69a72','#d0602f','#9c2c06'],bins=[.05,.1,.2,.3];
+const colorOf=s=>cols[s<bins[0]?0:s<bins[1]?1:s<bins[2]?2:s<bins[3]?3:4];
+const proj=d3.geoMercator().fitExtent([[30,380],[1050,1520]],NTA),path=d3.geoPath(proj);
+const svg=d3.select('#map');
+svg.append('g').selectAll('path').data(NTA.features).join('path').attr('class','ghost').attr('d',path);
+const nodes=svg.append('g').selectAll('path').data(NTA.features).join('path').attr('class','nta').attr('d',path).nodes();
+NTA.features.forEach((f,i)=>{f.c=path.centroid(f);f.el=nodes[i]});
+const res=f=>f.properties.t==='0';
+const share=(f,m)=>f.properties.p?f.properties[KEY[m]]/f.properties.p:0;
+const ease=x=>x<0?0:x>1?1:x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const clamp=x=>Math.max(0,Math.min(1,x));
+// timeline (seconds)
+const T={shrink0:[1.3,2.5],grow0:[5.1,6.0],mode1:6.2,shrink1:[6.4,7.6],grow1:[9.4,10.3],end:10.7,total:14};
+function amount(t,s,smax){ // 0 = full size, 1 = fully shrunk, staggered by share
+  const d=(1-s/smax)*.45,prog=(w)=>ease((clamp((t-w[0])/(w[1]-w[0]))-d)/(1-d));
+  if(t<T.shrink0[0])return 0;
+  if(t<T.shrink0[1])return prog(T.shrink0);
+  if(t<T.grow0[0])return 1;
+  if(t<T.grow0[1])return 1-prog(T.grow0);
+  if(t<T.shrink1[0])return 0;
+  if(t<T.shrink1[1])return prog(T.shrink1);
+  if(t<T.grow1[0])return 1;
+  if(t<T.grow1[1])return 1-prog(T.grow1);
+  return 0;
+}
+const modeAt=t=>t<T.mode1||t>=T.end?0:1;
+const smaxOf=[0,1].map(m=>d3.max(NTA.features.filter(res),f=>share(f,m)));
+const tops=[0,1].map(m=>NTA.features.filter(f=>res(f)&&f.properties.p>=4000).sort((a,b)=>share(b,m)-share(a,m)).slice(0,3));
+const cos=[0,1].map(m=>tops[m].map((f,k)=>{const d=document.createElement('div');d.className='co';d.style.display='none';
+  d.innerHTML=`${f.properties.n.split('-')[0]}<em>${Math.round(share(f,m)*100)}%</em>`;document.getElementById('cos').appendChild(d);return d}));
+// leader lines
+const lines=svg.append('g');
+const lineEls=[0,1].map(m=>tops[m].map(()=>lines.append('line').attr('stroke','#16181d').attr('stroke-width',2).style('display','none').node()));
+const capEl=document.getElementById('cap'),numEl=document.getElementById('num'),labEl=document.getElementById('lab'),cntEl=document.getElementById('cnt'),defEl=document.getElementById('def');
+const MAIN=[`About <b>1 in 8</b> New Yorkers was born in another state.`,
+ `Count immigrants too and <b>about half</b> of New Yorkers were born outside New York State.`];
+const DEF='Here, a transplant is anyone born in a US state other than New York. Online, the word usually means someone raised outside the five boroughs who has lived here under 10 to 15 years. The Census cannot see time lived here, so this is a stand-in.';
+const tot=NTA.features.reduce((a,f)=>a+f.properties.p,0);
+document.getElementById('leg').innerHTML=`<div class="bins">${cols.map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="lb">${['under 5%','5','10','20','30%+'].map(x=>`<span>${x}</span>`).join('')}</div><div class="gh">Share of residents who would leave. Dashed outline is today's footprint.</div>`;
+window.cap=function(t){
+  const m=modeAt(t),smax=smaxOf[m];let cur=0;
+  NTA.features.forEach(f=>{const p=f.properties;
+    if(!res(f)){f.el.style.fill='#cdd3dc';f.el.removeAttribute('transform');cur+=p.p;return}
+    const s=share(f,m),a=amount(t,s,smax),k=Math.sqrt(1-s*a);
+    f.el.style.fill=colorOf(s);
+    f.el.setAttribute('transform',`translate(${f.c[0]},${f.c[1]}) scale(${k}) translate(${-f.c[0]},${-f.c[1]})`);
+    cur+=p.p-p[KEY[m]]*a});
+  numEl.textContent=fmt(Math.round(cur));
+  const shrunk=cur<tot-1;
+  labEl.textContent=cur>=tot-1?'residents today':'residents'+(Math.abs(cur-tot)>1?' without them':'');
+  // caption
+  capEl.innerHTML=t<T.mode1?MAIN[0]:MAIN[1];
+  // callouts
+  const hold=m===0?[T.shrink0[1]+.2,T.grow0[0]-.1]:[T.shrink1[1]+.2,T.grow1[0]-.1];
+  tops[m].forEach((f,k)=>{
+    const on=t>hold[0]+k*.3&&t<hold[1],el=cos[m][k],ln=lineEls[m][k];
+    el.style.display=on?'block':'none';ln.style.display=on?'':'none';
+    if(on){const y=340+k*74,x=60;el.style.left=x+'px';el.style.top=y+'px';
+      const w=el.offsetWidth,h=el.offsetHeight;
+      d3.select(ln).attr('x1',x+w).attr('y1',y+h/2).attr('x2',f.c[0]).attr('y2',f.c[1])}});
+  [0,1].forEach(o=>{if(o!==m)cos[o].forEach((e,k)=>{e.style.display='none';lineEls[o][k].style.display='none'})});
+  // end card
+  const e=t>=T.end,fade=clamp((t-T.end)/.4);
+  defEl.textContent=DEF;defEl.style.opacity=e?fade:0;cntEl.style.opacity=e?1-fade:1;
+  capEl.style.opacity=e?1-fade:1;document.getElementById('leg').style.opacity=e?1-fade:1;
+};
+document.fonts.ready.then(()=>{window.ready=true});
+</script>
+</body>
+</html>
