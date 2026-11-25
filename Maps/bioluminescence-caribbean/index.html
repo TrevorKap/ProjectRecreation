@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where the Caribbean Glows</title>
+<meta name="description" content="A globe of chlorophyll and recorded sightings of glowing plankton in the Caribbean, where more than a third of records come from one patch of sea off eastern Venezuela.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<style>
+:root{--bg:#000;--ink:#f2f6f7;--dim:#8fa3ab;--cy:#4de3e0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Barlow,system-ui,sans-serif}
+main{height:100%;display:flex;align-items:center;justify-content:center}
+#stage{position:relative;aspect-ratio:1280/1010;height:min(100vh,calc(100vw*1010/1280));max-width:100vw}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ctl{position:absolute;left:0;right:0;bottom:0;display:flex;gap:12px;align-items:center;padding:8px 16px;font-size:13px;color:var(--dim)}
+.ctl button{background:none;border:1px solid #3a4b52;color:var(--ink);border-radius:0;padding:4px 10px;font:inherit;cursor:pointer}
+.ctl input{flex:1;accent-color:var(--cy)}
+body.rec .ctl{display:none}
+</style>
+</head>
+<body>
+<main>
+<div id="stage">
+  <canvas id="c" width="1280" height="1010" role="img" aria-label="Orthographic globe centered on the Caribbean showing monthly chlorophyll from March to September 2025, circles sized by recorded sightings of bioluminescent plankton, and squares marking well-known glowing bays. The most records are off eastern Venezuela."></canvas>
+  <div class="ctl"><button id="pp" type="button" aria-label="Play or pause">Pause</button><input id="sc" type="range" min="0" max="1000" value="0" aria-label="Time"></div>
+</div>
+</main>
+<script>
+const W=1280,H=1010,CX=820,CY=560,R=1150,DEG=Math.PI/180;
+const BAYS=[['Mosquito Bay',-65.443,18.098],['Laguna Grande',-65.617,18.379],['La Parguera',-67.045,17.972],['Luminous Lagoon',-77.657,18.487]];
+const SC=+new URLSearchParams(location.search).get('s')||1;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');cv.width=W*SC;cv.height=H*SC;
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DUR=14000;
+let meta,chl=[],recs,land,grat=d3.geoGraticule10();
+
+// chlorophyll ramp (mg m^-3 -> rgb), alpha ramps in from 0.08
+const stops=[[0.08,[10,40,78],0],[0.3,[12,98,140],0.75],[1,[20,160,175],0.95],[3,[77,227,224],1],[10,[232,255,250],1]];
+const lut=new Uint8ClampedArray(256*4);
+for(let q=1;q<256;q++){
+  const v=Math.pow(10,(q-1)/254*3-1.5);let i=0;
+  while(i<stops.length-2&&v>stops[i+1][0])i++;
+  const a=stops[i],b=stops[i+1];
+  let t=(Math.log10(v)-Math.log10(a[0]))/(Math.log10(b[0])-Math.log10(a[0]));t=Math.max(0,Math.min(1,t));
+  for(let k=0;k<3;k++)lut[q*4+k]=a[1][k]+(b[1][k]-a[1][k])*t;
+  lut[q*4+3]=255*(a[2]+(b[2]-a[2])*t);
+}
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+
+function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=src})}
+async function init(){
+  meta=await (await fetch('data/meta.json')).json();
+  for(const d of meta.dates){
+    const im=await loadImg(`data/chl_${d.slice(0,7)}.png`);
+    const o=document.createElement('canvas');o.width=im.width;o.height=im.height;
+    const g=o.getContext('2d');g.drawImage(im,0,0);
+    const px=g.getImageData(0,0,im.width,im.height).data,a=new Uint8Array(im.width*im.height);
+    for(let i=0;i<a.length;i++)a[i]=px[i*4];
+    chl.push(a);
+  }
+  recs=await (await fetch('data/records.json')).json();
+  const w=await (await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-50m.json')).json();
+  land=topojson.feature(w,w.objects.land);
+  Promise.all(['600 66px "Barlow Condensed"','400 20px Barlow','500 20px Barlow'].map(f=>document.fonts.load(f))).then(start,start);
+}
+
+const WW=W*SC,HH=H*SC,img=ctx.createImageData(WW,HH),buf=new Uint32Array(img.data.buffer);
+function samp(a,fx,fy,mw,mh){const x0=Math.floor(fx),y0=Math.floor(fy),tx=fx-x0,ty=fy-y0;let sw=0,sq=0;
+  for(let j=0;j<2;j++)for(let i=0;i<2;i++){const x=Math.min(mw-1,x0+i),y=Math.min(mh-1,y0+j),q=a[y*mw+x];if(q){const w=(i?tx:1-tx)*(j?ty:1-ty);sw+=w;sq+=w*q}}
+  return sw>0.5?sq/sw:0}
+const dx=(meta=>0);
+function globe(lon0,lat0,f,i0,i1){
+  buf.fill(0);
+  const l0=lon0*DEG,p0=lat0*DEG,sp=Math.sin(p0),cp=Math.cos(p0);
+  const [la0,la1]=meta.lat,[lo0,lo1]=meta.lon,mw=meta.w,mh=meta.h;
+  const sy=(mh-1)/(la1-la0),sx=(mw-1)/(lo1-lo0);
+  const A=chl[i0],B=chl[i1];
+  const cx=CX*SC,cy=CY*SC,rr=R*SC,x0=Math.floor(cx-rr),x1=Math.ceil(cx+rr),y0=Math.floor(cy-rr),y1=Math.ceil(cy+rr);
+  for(let y=Math.max(0,y0);y<Math.min(HH,y1);y++){
+    for(let x=Math.max(0,x0);x<Math.min(WW,x1);x++){
+      const px=(x-cx)/rr,py=(cy-y)/rr,rho2=px*px+py*py;
+      if(rho2>1)continue;
+      const rho=Math.sqrt(rho2),c=Math.asin(rho),sc=Math.sin(c),cc=Math.cos(c);
+      let lat,lon;
+      if(rho<1e-9){lat=p0;lon=l0}else{
+        lat=Math.asin(cc*sp+py*sc*cp/rho);
+        lon=l0+Math.atan2(px*sc,rho*cp*cc-py*sp*sc);
+      }
+      const latd=lat/DEG;let lond=lon/DEG;lond=((lond+540)%360)-180;
+      // base ocean with limb falloff
+      const sh=0.35+0.65*cc;
+      let r=8*sh,g=26*sh,b=48*sh;
+      if(latd<=la0&&latd>=la1&&lond>=lo0&&lond<=lo1){
+        const fx=(lond-lo0)*sx,fy=(la0-latd)*(mh-1)/(la0-la1);
+        const qa=samp(A,fx,fy,mw,mh),qb=samp(B,fx,fy,mw,mh);
+        if(qa||qb){
+          // blend; a missing month fades to the other
+          let q,al;
+          if(qa&&qb){q=qa+(qb-qa)*f}else{q=qa||qb}
+          al=(qa&&qb)?1:(qa?1-f:f);
+          const qi=Math.round(q)*4,a=lut[qi+3]/255*al;
+          r=r*(1-a)+lut[qi]*sh*a;g=g*(1-a)+lut[qi+1]*sh*a;b=b*(1-a)+lut[qi+2]*sh*a;
+        }
+      }
+      buf[y*WW+x]=255<<24|(b|0)<<16|(g|0)<<8|(r|0);
+    }
+  }
+  ctx.putImageData(img,0,0);
+}
+
+function frame(p){
+  p=Math.max(0,Math.min(1,p));
+  const n=meta.dates.length-1,u=p*n,i0=Math.min(n-1,Math.floor(u)),f0=u-i0,f=f0*f0*(3-2*f0);
+  const t=p*p*(3-2*p);
+  const lon0=-77+9*t,lat0=19-4*t;  // drift from the Gulf of Mexico down to Venezuela
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,WW,HH);
+  globe(lon0,lat0,f,i0,i0+1);
+  ctx.setTransform(SC,0,0,SC,0,0);
+  const proj=d3.geoOrthographic().translate([CX,CY]).scale(R).rotate([-lon0,-lat0]).clipAngle(90).precision(.3);
+  const path=d3.geoPath(proj,ctx);
+  // land
+  ctx.beginPath();path(land);ctx.fillStyle='#232b24';ctx.fill();
+  ctx.lineWidth=.6;ctx.strokeStyle='#3a463c';ctx.stroke();
+  ctx.beginPath();path(grat);ctx.strokeStyle='rgba(255,255,255,.07)';ctx.lineWidth=.6;ctx.stroke();
+  // limb shading over land
+  const lg=ctx.createRadialGradient(CX,CY,R*.55,CX,CY,R);lg.addColorStop(0,'rgba(0,0,0,0)');lg.addColorStop(1,'rgba(0,0,0,.55)');
+  ctx.save();ctx.beginPath();ctx.arc(CX,CY,R,0,7);ctx.clip();
+  ctx.beginPath();path(land);ctx.clip();ctx.fillStyle=lg;ctx.fillRect(0,0,W,H);ctx.restore();
+  // records
+  const mx=Math.max(...recs.filter(r=>r[0]>-90&&r[0]<-58&&r[1]>8&&r[1]<28).map(r=>r[2]));
+  const c0=[-lon0,-lat0];
+  for(const [lo,la,n] of recs){
+    if(n<20||lo<-90||lo>-58||la<8||la>28)continue;
+    if(d3.geoDistance([lo,la],[lon0,lat0])>1.45)continue;
+    const [x,y]=proj([lo,la]);const rad=3+14*Math.sqrt(n/mx);
+    ctx.beginPath();ctx.arc(x,y,rad,0,7);
+    ctx.fillStyle=n>mx*.25?'rgba(255,255,255,.22)':'rgba(255,255,255,.08)';ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,'+(n>mx*.25?.95:.4)+')';ctx.lineWidth=n>mx*.25?1.5:.8;ctx.stroke();
+  }
+  for(const [,lo,la] of BAYS){
+    if(d3.geoDistance([lo,la],[lon0,lat0])>1.45)continue;
+    const [x,y]=proj([lo,la]);ctx.beginPath();ctx.rect(x-4.5,y-4.5,9,9);ctx.fillStyle='#4de3e0';ctx.fill();ctx.strokeStyle='#000';ctx.lineWidth=1.2;ctx.stroke();
+  }
+  // place labels
+  ctx.font='500 17px Barlow';ctx.fillStyle='#e8f1f2';ctx.textBaseline='middle';
+  for(const [name,lo,la,dxx,dyy,al] of [['Off eastern Venezuela',-64,10.5,-30,-14,'right'],['Windward Islands',-61.2,14.8,24,-6,'left'],['Puerto Rico bays',-65.5,18.2,16,-18,'left'],['Luminous Lagoon, Jamaica',-77.66,18.49,-14,-18,'right']]){
+    if(d3.geoDistance([lo,la],[lon0,lat0])>1.3)continue;
+    const [x,y]=proj([lo,la]);ctx.textAlign=al;
+    ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle='#000';ctx.strokeText(name,x+dxx,y+dyy);ctx.fillText(name,x+dxx,y+dyy);
+  }
+  text(i0,f);
+  document.getElementById('sc').value=p*1000;
+}
+
+function text(i0,f){
+  const mi=f>.5?i0+1:i0,date=meta.dates[mi];
+  ctx.textBaseline='alphabetic';ctx.textAlign='left';
+  for(const [y0,y1] of [[0,H]]){const g=ctx.createLinearGradient(0,0,760,0);g.addColorStop(0,'rgba(0,0,0,.6)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,y0,760,y1-y0);}
+  ctx.fillStyle='#f2f6f7';ctx.font='600 66px "Barlow Condensed"';
+  ctx.fillText('WHERE THE CARIBBEAN GLOWS',44,86);
+  ctx.fillStyle='#8fa3ab';ctx.font='400 21px Barlow';
+  ctx.fillText('Chlorophyll and recorded glowing plankton, Caribbean Sea',46,122);
+  ctx.fillStyle='#4de3e0';ctx.font='500 28px Barlow';
+  ctx.fillText(MONTHS[+date.slice(5,7)-1]+' '+date.slice(0,4),46,170);
+  // legend: record circles
+  ctx.fillStyle='#f2f6f7';ctx.font='400 17px Barlow';
+  const lx=44,ly=250;
+  ctx.fillStyle='#8fa3ab';
+  const lines=['Circles mark where bioluminescent','plankton have been recorded. Larger','circles mean more records. Squares','mark well-known glowing bays.'];
+  lines.forEach((l,k)=>ctx.fillText(l,lx+2,ly+k*23));
+  ctx.beginPath();ctx.arc(lx+14,ly+122,15,0,7);ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='rgba(255,255,255,.22)';ctx.fill();
+  ctx.beginPath();ctx.arc(lx+50,ly+122,5,0,7);ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=.8;ctx.stroke();
+  ctx.fillStyle='#8fa3ab';ctx.fillText('More  /  fewer',lx+68,ly+128);
+  // colorbar
+  const bx=44,by=H-120,bw=340,bh=22;
+  const gr=ctx.createLinearGradient(bx,0,bx+bw,0);
+  for(let k=0;k<=24;k++){const v=0.08*Math.pow(10/0.08,k/24);const q=Math.round((Math.log10(v)+1.5)/3*254+1);const a=lut[q*4+3]/255;
+    gr.addColorStop(k/24,`rgb(${8+(lut[q*4]-8)*a|0},${26+(lut[q*4+1]-26)*a|0},${48+(lut[q*4+2]-48)*a|0})`);}
+  ctx.fillStyle=gr;ctx.fillRect(bx,by,bw,bh);
+  ctx.fillStyle='#8fa3ab';ctx.font='400 16px Barlow';ctx.textAlign='left';ctx.fillText('Low chlorophyll',bx,by+bh+22);
+  ctx.textAlign='right';ctx.fillText('High',bx+bw,by+bh+22);
+  ctx.textAlign='left';ctx.font='400 15px Barlow';
+  ctx.fillText('More than a third of Caribbean records come from one patch of sea off eastern Venezuela.',44,H-52);
+  ctx.fillStyle='#5f7078';ctx.font='400 13px Barlow';
+  ctx.fillText('NOAA VIIRS monthly chlorophyll; OBIS records, 12 glowing species; bays from public sources. Records reflect where people sample.',44,H-34);
+}
+
+let playing=true,t0=null,pausedAt=0;
+function loop(ts){
+  if(playing){if(t0===null)t0=ts-pausedAt;pausedAt=(ts-t0)%(DUR+2500);frame(pausedAt/DUR)}
+  requestAnimationFrame(loop);
+}
+function start(){
+  const q=new URLSearchParams(location.search);
+  window.frame=frame;window.ready=true;
+  if(q.has('rec')){document.body.classList.add('rec');playing=false;frame(+q.get('t')||0);return}
+  frame(0);requestAnimationFrame(loop);
+}
+document.getElementById('pp').onclick=e=>{playing=!playing;t0=null;e.target.textContent=playing?'Pause':'Play'};
+document.getElementById('sc').oninput=e=>{playing=false;document.getElementById('pp').textContent='Play';pausedAt=e.target.value/1000*DUR;frame(e.target.value/1000)};
+init();
+</script>
+</body>
+</html>
