@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blind spots · National Parks tour</title>
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<style>
+  :root{--bg:#0d1013;--ink:#ece8df;--dim:#9aa0a3;--amber:#eaaa46}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:12px/1.4 "Helvetica Neue",Arial,sans-serif}
+  #frame{position:fixed;inset:18px 18px 40px;border:1px solid var(--ink);padding:5px}
+  #map{position:absolute;inset:5px;outline:1px solid var(--ink)}
+  #credits{position:fixed;left:18px;right:18px;bottom:12px;font-size:11px;color:var(--dim);display:flex;justify-content:space-between;gap:16px}
+  .mapboxgl-ctrl-logo,.mapboxgl-ctrl-attrib{display:none!important}
+  #card{position:fixed;left:30px;top:26px;width:260px;padding:10px 12px;background:rgba(13,16,19,.88);z-index:5;pointer-events:none;text-shadow:0 0 6px var(--bg),0 0 12px var(--bg),0 0 2px var(--bg)}
+  h1{white-space:nowrap;font:700 16px/1.1 Georgia,"Times New Roman",serif;margin:0 0 7px;letter-spacing:-.01em}
+  .n{font-weight:700;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+  .ramp{display:flex;height:6px;gap:1px}
+  .ramp span{flex:1}
+  .tix{display:flex;justify-content:space-between;font-size:11px;margin-top:3px;font-variant-numeric:tabular-nums}
+  #step{margin-top:12px;max-height:300px;transition:opacity .3s}
+  #step.out{opacity:0;max-height:0;margin-top:0;overflow:hidden;transition:opacity .3s,max-height .3s .3s,margin .3s .3s}
+  #pn{font:700 22px/1.05 Georgia,serif;margin:1px 0}
+  #ps{color:var(--dim);margin-bottom:6px}
+  #big{font:700 32px/1 Georgia,serif;color:var(--ink);font-variant-numeric:tabular-nums}
+  #bigl{margin:2px 0 8px;font-size:12px}
+  #dist{display:flex;height:8px;gap:1px;margin-bottom:4px}
+  #dist span{display:block;height:100%}
+  .row{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid #3a4044;font-variant-numeric:tabular-nums;font-size:12px}
+  .row b{font-weight:400;color:var(--dim)}
+  #prog{position:fixed;left:30px;right:30px;bottom:50px;z-index:5;display:flex;gap:4px}
+  #prog i{flex:1;height:3px;background:#3a4044}
+  #prog i.on{background:var(--amber)}
+</style>
+</head>
+<body>
+<div id="frame"><div id="map"></div></div>
+<div id="credits"><span>Signal modelled from the cell masts OpenStreetMap maps within 40 km, plus road access and open sky; not carrier data. Roads, boundaries, masts: © OpenStreetMap contributors.</span><span id="hint">Space pauses · arrow keys step</span></div>
+<aside id="card">
+  <h1>Blind spots · National Parks</h1>
+  <div class="n">Signal bars</div>
+  <div class="ramp"></div><div class="tix"></div>
+  <div id="step"></div>
+  </aside>
+<div id="prog"></div>
+<script>
+const PARKS = [["big-bend","Big Bend"],["yellowstone","Yellowstone"],["glacier","Glacier"],["grand-canyon","Grand Canyon"],["death-valley","Death Valley"]];
+const COLS = ["#686e74","#7a927e","#68ac74","#4cc868","#2ee25a","#19ff6a"];
+const $ = s => document.querySelector(s);
+if(location.search.includes("rec")) $("#hint").remove();
+const pct = x => (x*100 < 10 ? (x*100).toFixed(1) : Math.round(x*100)) + "%";
+$(".ramp").innerHTML = COLS.map(c=>`<span style="background:${c}"></span>`).join("");
+$(".tix").innerHTML = ["0","1","2","3","4","5 bars"].map(t=>`<span>${t}</span>`).join("");
+$("#prog").innerHTML = PARKS.map(()=>"<i></i>").join("");
+
+function icon(){
+  const s = 48, c = document.createElement("canvas"); c.width = c.height = s;
+  const g = c.getContext("2d"); g.translate(s/2, s/2); g.lineCap = "round"; g.lineJoin = "round";
+  g.beginPath(); g.arc(0,0,19,0,7); g.fillStyle = "#0d1013"; g.fill(); g.lineWidth = 3.5; g.strokeStyle = "#ece8df"; g.stroke();
+  g.beginPath(); g.moveTo(0,-13); g.lineTo(9,12); g.lineTo(-9,12); g.closePath(); g.moveTo(0,-13); g.lineTo(0,-20); g.stroke();
+  return g.getImageData(0,0,s,s);
+}
+
+fetch("../.env",{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{
+  const m = /^\s*MAPBOX_TOKEN\s*=\s*["']?([^"'\r\n]+)/m.exec(t); if(!m) throw 0; return m[1].trim();
+}).then(async token => {
+  const D = await Promise.all(PARKS.map(([s]) => fetch(`data/${s}/data.json`).then(r=>r.json())));
+  const N = D.length;
+  const all = [Math.min(...D.map(d=>d.bounds[0][0])), Math.min(...D.map(d=>d.bounds[0][1])), Math.max(...D.map(d=>d.bounds[1][0])), Math.max(...D.map(d=>d.bounds[1][1]))];
+  const pad = {top:24,right:24,bottom:44,left:24}; // symmetric: park is centred in the frame, card overlays the corner
+  mapboxgl.accessToken = token;
+  const map = new mapboxgl.Map({container:"map", style:"mapbox://styles/mapbox/dark-v11", bounds:[[all[0],all[1]],[all[2],all[3]]],
+    fitBoundsOptions:{padding:pad}, minZoom:3, maxZoom:14, attributionControl:false, interactive:false});
+
+  map.on("load", () => {
+    map.addSource("dem", {type:"raster-dem", url:"mapbox://mapbox.mapbox-terrain-dem-v1", tileSize:512});
+    map.addLayer({id:"hill", type:"hillshade", source:"dem", paint:{"hillshade-exaggeration":.55,"hillshade-shadow-color":"#000","hillshade-highlight-color":"#3a4248","hillshade-accent-color":"#1a2024"}}, "land-structure-polygon");
+    D.forEach((d,i) => {
+      map.addSource("img"+i, {type:"image", url:`data/${PARKS[i][0]}/composite.png`, coordinates:d.quad});
+      map.addLayer({id:"img"+i, type:"raster", source:"img"+i, paint:{"raster-opacity":["interpolate",["linear"],["zoom"],4,.95,8,.88,12,.7,14,.5],"raster-resampling":"nearest","raster-fade-duration":250}});
+    });
+    map.addSource("park", {type:"geojson", data:{type:"FeatureCollection", features:D.map(d=>d.park)}});
+    map.addLayer({id:"park-line", type:"line", source:"park", paint:{"line-color":"#ece8df","line-width":["interpolate",["linear"],["zoom"],4,.8,8,1,13,2.5],"line-dasharray":[3,2]}});
+    map.addSource("routes", {type:"geojson", data:{type:"FeatureCollection", features:D.flatMap(d=>d.routes.features)}});
+    const rw = (a,b)=>["interpolate",["linear"],["zoom"],8,a,13,b];
+    map.addLayer({id:"r-paved", type:"line", source:"routes", minzoom:6, filter:["==",["get","c"],"paved"], paint:{"line-color":"#ece8df","line-width":rw(.8,3),"line-opacity":.9}});
+    map.addLayer({id:"r-track", type:"line", source:"routes", minzoom:9, filter:["==",["get","c"],"track"], paint:{"line-color":"#c9c3b6","line-width":rw(.4,1.6),"line-dasharray":[2,2],"line-opacity":.75}});
+    map.addLayer({id:"r-trail", type:"line", source:"routes", minzoom:10, filter:["==",["get","c"],"trail"], paint:{"line-color":"#ece8df","line-width":rw(.4,1.4),"line-dasharray":[1,2],"line-opacity":.85}});
+    map.addImage("mast", icon(), {pixelRatio:2});
+    map.addSource("masts", {type:"geojson", data:{type:"FeatureCollection", features:D.flatMap(d=>d.masts).map(c=>({type:"Feature",properties:{},geometry:{type:"Point",coordinates:c}}))}});
+    map.addLayer({id:"masts", type:"symbol", source:"masts", minzoom:6.5, layout:{"icon-image":"mast","icon-size":["interpolate",["linear"],["zoom"],6,.35,13,.85],"icon-allow-overlap":true}});
+    map.once("idle", () => { map.fitBounds([[all[0],all[1]],[all[2],all[3]]], {padding:pad, duration:0}); run(); });
+  });
+
+  const step = $("#step");
+  function show(i){
+    document.querySelectorAll("#prog i").forEach((e,k)=>e.classList.toggle("on", k===i));
+    if(i < 0){
+      step.innerHTML = `<div class="n">Share of each park with line of sight to a cell mast</div>` +
+        D.map((d,k)=>`<div class="row"><span>${PARKS[k][1]}</span><b>${pct(d.stats.los)}</b></div>`).join("");
+      return;
+    }
+    const d = D[i], s = d.stats;
+    step.innerHTML = `<div class="n">${i+1} of ${N}</div><div id="pn">${d.name.replace(" National Park","")}</div><div id="ps">${d.state} · ${Math.round(s.area_km2).toLocaleString()} km²</div>
+      <div id="big">${pct(s.los)}</div><div id="bigl">of the park has line of sight to a mapped cell mast</div>
+      <div id="dist">${s.bars.map((b,k)=>`<span style="flex:${b};background:${COLS[k]}"></span>`).join("")}</div>
+      <div class="tix"><span>share of the park at 0 to 5 bars</span></div>`;
+  }
+  const fly = (i, ms) => map.fitBounds(i<0 ? [[all[0],all[1]],[all[2],all[3]]] : D[i].bounds, {padding:pad, duration:ms, curve:1.5, essential:true});
+
+  let paused = false, jump = null;
+  const wait = ms => new Promise(r => { let t = 0; const id = setInterval(() => { if(!paused) t += 100; if(t >= ms || jump !== null){ clearInterval(id); r(); } }, 100); });
+  addEventListener("keydown", e => {
+    if(e.code === "Space"){ paused = !paused; e.preventDefault(); }
+    const i = window.cur;
+    if(e.code === "ArrowRight") jump = i+1 >= N ? -1 : i+1;
+    if(e.code === "ArrowLeft") jump = i-1 < -1 ? N-1 : i-1;
+  });
+  async function run(){
+    let i = -1; show(i);
+    for(;;){
+      window.cur = i;
+      await wait(3000); if(i >= 0){ step.classList.add("out"); await wait(2500); } // stats fade out so the park is clean
+      let nxt = jump !== null ? jump : (i+1 >= N ? -1 : i+1); jump = null;
+      step.classList.add("out"); await new Promise(r=>setTimeout(r,300));
+      fly(nxt, 2600); i = nxt;
+      await new Promise(r=>map.once("moveend", r));
+      show(nxt); step.classList.remove("out");
+    }
+  }
+}).catch(() => { $("#step").textContent = "MAPBOX_TOKEN missing from ../.env or data not built (run python serve.py from the project root)."; });
+</script>
+</body>
+</html>
