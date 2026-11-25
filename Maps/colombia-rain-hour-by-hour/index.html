@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colombia Under Rain</title>
+<meta name="description" content="Ten-day ECMWF forecast of hourly rain over Colombia as hexagon columns, with a live ledger of rain totals for six cities.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/deck.gl@9.0.38/dist.min.js"></script>
+<style>
+  :root { --bg:#0f161b; --panel:#141d23; --line:#2a3944; --ink:#e8ece9; --mute:#9aa8b0; --accent:#f0b35a; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:'Public Sans',system-ui,sans-serif; overflow:hidden; }
+  #map { position:absolute; left:0; top:0; bottom:62px; right:340px; }
+  aside { position:absolute; right:0; top:0; bottom:62px; width:340px; background:var(--panel); border-left:1px solid var(--line); padding:28px 24px; display:flex; flex-direction:column; gap:22px; overflow:auto; }
+  h1 { margin:0; font-family:'Spectral',serif; font-weight:600; font-size:34px; line-height:1.05; }
+  .lede { margin:10px 0 0; font-size:14px; line-height:1.45; color:var(--mute); }
+  #when { font-family:'Spectral',serif; font-weight:500; font-size:26px; line-height:1.1; }
+  #meta { font-size:12px; color:var(--mute); margin-top:4px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  caption { text-align:left; font-size:12px; color:var(--mute); padding-bottom:6px; }
+  td { padding:7px 0; border-top:1px solid var(--line); }
+  td:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+  td.now { text-align:right; color:var(--mute); font-variant-numeric:tabular-nums; padding-right:14px; }
+  #legend { position:absolute; left:0; right:0; bottom:0; height:62px; background:var(--panel); border-top:1px solid var(--line); font-size:12px; color:var(--mute); padding-top:7px; }
+  #legend .l { padding:0 24px; }
+  #bar { height:16px; margin-top:6px; background:linear-gradient(90deg,#27414f,#3f8f9e 25%,#a4dccb 50%,#f1efc4 75%,#f0b35a 100%); }
+  #ticks { display:flex; justify-content:space-between; margin-top:3px; padding:0 24px; }
+    .pin { position:absolute; z-index:2; transform:translate(10px,-50%); font-size:12px; font-weight:600; color:var(--ink); pointer-events:none; paint-order:stroke; -webkit-text-stroke:3px var(--bg); white-space:nowrap; }
+  .pin:before { content:''; position:absolute; left:-12px; top:50%; width:5px; height:5px; margin-top:-2.5px; background:var(--accent); border-radius:50%; }
+  @media (max-width:760px){
+    #map { right:0; bottom:362px; }
+    aside { top:auto; bottom:62px; width:100%; height:300px; border-left:0; border-top:1px solid var(--line); padding:16px 20px; gap:12px; }
+    h1 { font-size:24px; } .lede, table { display:none; }
+  }
+</style>
+</head>
+<body>
+<div id="map" role="img" aria-label="Animated 3D hexagon map of forecast hourly rain over Colombia"></div>
+<aside>
+  <div>
+    <h1>Colombia under rain</h1>
+    <p class="lede">Ten days of forecast rain, one hour at a time. Each column stands on a hexagon about 18 km across and grows with the rain falling there.</p>
+  </div>
+  <div><div id="when">Loading</div><div id="meta">ECMWF IFS 9 km via Open-Meteo, fetched 23 Nov 2026</div></div>
+  <table><caption>Rain so far in this forecast</caption><tbody id="rows"></tbody></table>
+</aside>
+
+<div id="legend"><div class="l">Rain falling now, mm per hour</div><div id="bar"></div><div id="ticks"><span>0</span><span>2</span><span>4</span><span>6</span><span>8+</span></div></div>
+
+<script>
+const CITIES = [
+  ['Bogotá',4.711,-74.072],['Medellín',6.244,-75.581],['Cali',3.452,-76.532],
+  ['Barranquilla',10.964,-74.796],['Quibdó',5.692,-76.658],['Leticia',-4.215,-69.941]
+];
+const STOPS = [[0,[39,65,79]],[2,[63,143,158]],[4,[164,220,203]],[6,[241,239,196]],[8,[240,179,90]]];
+function ramp(v){
+  for(let i=1;i<STOPS.length;i++){ const [b,cb]=STOPS[i],[a,ca]=STOPS[i-1];
+    if(v<=b){ const f=Math.max(0,(v-a)/(b-a)); return ca.map((c,k)=>Math.round(c+(cb[k]-c)*f)); } }
+  return STOPS[STOPS.length-1][1];
+}
+const mapEl = document.getElementById('map');
+let D, hours, cum, cityHex, hr = 0, playing = true, pitch = 48, last = performance.now(), base;
+
+fetch('data.json').then(r=>r.json()).then(d=>{
+  D = d; hours = d.rain[0].length;
+  cum = d.rain.map(r=>{ let s=0; return r.map(v=>(s+=v/10)); });
+  cityHex = CITIES.map(c=>{ let b=0,bd=1e9; d.hexes.forEach((h,i)=>{ const dd=(h[0]-c[2])**2+(h[1]-c[1])**2; if(dd<bd){bd=dd;b=i;} }); return b; });
+  CITIES.forEach((c,i)=>{
+    const el=document.createElement('div'); el.className='pin'; el.id='c'+i; el.textContent=c[0]; mapEl.appendChild(el);
+    document.getElementById('rows').insertAdjacentHTML('beforeend',`<tr><td>${c[0]}</td><td class="now" id="n${i}"></td><td id="s${i}"></td></tr>`);
+  });
+  start();
+});
+
+function vAt(i,t){ const r=D.rain[i], a=Math.floor(t), b=Math.min(a+1,hours-1), f=t-a; return (r[a]*(1-f)+r[b]*f)/10; }
+function cumAt(i,t){ const c=cum[i], a=Math.floor(t), b=Math.min(a+1,hours-1); return c[a]*(1-(t-a))+c[b]*(t-a); }
+
+function view(){
+  const w=mapEl.clientWidth, h=mapEl.clientHeight, pts=D.boundary.flat();
+  const T=100, B=24, X=28;                       // room for columns above, tight below and sides
+  let v=new deck.WebMercatorViewport({width:w,height:h}).fitBounds([[-79.4,-4.4],[-66.6,13.5]],{padding:20});
+  v={longitude:v.longitude,latitude:v.latitude,zoom:v.zoom,pitch,bearing:0};
+  for(let k=0;k<3;k++){                          // fit the pitched outline, not the flat one
+    const vp=new deck.WebMercatorViewport({width:w,height:h,...v});
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    for(const p of pts){ const [x,y]=vp.project(p); x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y); }
+    const sc=Math.min((w-2*X)/(x1-x0),(h-T-B)/(y1-y0));
+    v.zoom+=Math.log2(sc);
+    const vp2=new deck.WebMercatorViewport({width:w,height:h,...v});
+    let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;
+    for(const p of pts){ const [x,y]=vp2.project(p); a0=Math.min(a0,x);a1=Math.max(a1,x);b0=Math.min(b0,y);b1=Math.max(b1,y); }
+    const [lo,la]=vp2.unproject([w/2+((a0+a1)/2-w/2),h/2+((b0+b1)/2-(T+(h-B))/2)]);
+    v.longitude=lo; v.latitude=la;
+  }
+  return {longitude:v.longitude,latitude:v.latitude,zoom:v.zoom};
+}
+function start(){
+  base = {longitude:-73,latitude:4.6,zoom:4};
+  D.land = {type:'FeatureCollection',features:D.boundary.map(r=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[r]}}))};
+  window.deckgl = new deck.Deck({
+    parent: mapEl, views: new deck.MapView({repeat:false}), controller:false,
+    viewState:{...base,pitch:0,bearing:0}, parameters:{clearColor:[15/255,22/255,27/255,1]}, layers:[]
+  });
+  requestAnimationFrame(frame);
+}
+
+const SPEED = 10; // forecast hours per second
+const fmt = new Intl.DateTimeFormat('en-US',{timeZone:'America/Bogota',weekday:'long',month:'short',day:'numeric',hour:'numeric',hour12:true});
+let lw=0,lh=0;
+function frame(now){
+  const w=mapEl.clientWidth,h=mapEl.clientHeight;
+  if(!w||!h) return requestAnimationFrame(frame);
+  if(w!==lw||h!==lh){ lw=w; lh=h; base=view(); deckgl.setProps({width:w,height:h}); }
+  const dt=(now-last)/1000; last=now;
+  if(playing){ hr += dt*SPEED; if(hr>=hours-1) hr=0; }
+  let mx=0; const wet=[];
+  for(let i=0;i<D.hexes.length;i++){ const v=vAt(i,hr); if(v>=0.1){ wet.push({p:D.hexes[i],v}); if(v>mx) mx=v; } }
+  const R = D.w*111320*Math.cos(0.05)/Math.sqrt(3);
+  deckgl.setProps({
+    viewState:{...base,pitch,bearing:0},
+    layers:[
+      new deck.GeoJsonLayer({id:'land',data:D.land,filled:true,stroked:true,getFillColor:[26,38,46],getLineColor:[232,236,233],lineWidthMinPixels:2}),
+      new deck.ColumnLayer({id:'rain',data:wet,diskResolution:6,radius:R,coverage:0.88,angle:30,extruded:true,
+        getPosition:d=>d.p,getElevation:d=>Math.min(d.v,12)*22000,getFillColor:d=>ramp(d.v),
+        material:{ambient:0.7,diffuse:0.5,shininess:8}})
+    ]
+  });
+  const vp = deckgl.getViewports()[0];
+  if(!vp) return requestAnimationFrame(frame);
+  CITIES.forEach((c,i)=>{
+    const [x,y]=vp.project([c[2],c[1],0]), el=document.getElementById('c'+i);
+    el.style.left=x+'px'; el.style.top=y+'px';
+    document.getElementById('n'+i).textContent = vAt(cityHex[i],hr).toFixed(1)+' mm/h';
+    document.getElementById('s'+i).textContent = Math.round(cumAt(cityHex[i],hr))+' mm';
+  });
+  document.getElementById('when').textContent = fmt.format(Date.parse(D.start+'Z')+Math.floor(hr)*3600e3)+' (Colombia time)';
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
