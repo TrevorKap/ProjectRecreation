@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where Canada grows maple</title>
+<meta name="description" content="Maple share of tree biomass across Canada on a 1 km grid, from the National Forest Inventory.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d1f1b;--mute:#5b5f56;--paper:#f1eee4;--wine:#7a1226;--red:#b02226;--green:#6a8c76}
+*{box-sizing:border-box;margin:0}
+body{background:#d9d6cb;font-family:Lexend,system-ui,sans-serif;color:var(--ink);overflow:hidden;height:100vh}
+#stage{width:1080px;height:1440px;background:var(--paper);position:relative;transform-origin:0 0;overflow:hidden}
+h1{position:absolute;left:56px;top:44px;font-size:66px;line-height:1.05;font-weight:800;letter-spacing:-1.5px}
+
+.sub{position:absolute;left:58px;top:190px;font-size:22px;color:var(--mute);max-width:470px;line-height:1.25}
+#map{position:absolute;left:0;top:346px;width:1080px;height:924px}
+#map img,#map svg{position:absolute;inset:0;width:100%;height:100%}
+.card{position:absolute;right:36px;top:48px;width:440px;background:var(--paper);border:1.5px solid var(--ink);padding:26px 28px 22px}
+.card h2{font-size:23px;font-weight:600;line-height:1.2}
+.card .s{font-size:14.5px;color:var(--mute);margin:4px 0 16px}
+.card h3{font-size:13.5px;letter-spacing:.08em;margin:14px 0 7px;font-weight:600}
+.m{color:var(--red)}.l{color:var(--green)}
+.r{display:grid;grid-template-columns:178px 1fr 66px;align-items:center;gap:8px;font-size:16.5px;line-height:33px;font-weight:500}
+.r i{height:14px;background:#dedacd;display:block;position:relative}.r i b{position:absolute;left:0;top:0;bottom:0}
+.r em{font-style:normal;text-align:right;font-weight:600}
+.all{border-top:1px solid #c9c5b8;margin-top:14px;padding-top:11px;font-size:16.5px;text-align:center}
+.note{font-size:13px;color:var(--mute);margin-top:8px;line-height:1.3}
+#leg{position:absolute;left:0;right:0;top:1284px;text-align:center;font-size:17px;color:var(--mute)}
+#bar{position:absolute;left:270px;width:540px;top:1330px;height:26px;background:linear-gradient(90deg,#60826c,#c8be64 14%,#ecb034 32%,#e26824 55%,#b02226 78%,#580c20)}
+.lb{position:absolute;top:1330px;font-size:17px;font-weight:500}
+footer{position:absolute;left:56px;right:56px;bottom:26px;font-size:12.5px;color:var(--mute);line-height:1.35}
+</style></head><body>
+<div id="stage">
+<h1>Where Canada<br><span>grows maple</span></h1>
+<p class="sub">Every square kilometer of tree cover, colored by how much of it is maple</p>
+<div id="map"><img src="raster.png" alt="Maple share of tree biomass across Canada"><svg id="ol" viewBox="0 0 3240 2773" fill="none"></svg></div>
+<div class="card" id="card"></div>
+<div id="leg">Maple share of the tree biomass in each 1 km cell, paler = fewer trees</div>
+<span class="lb" style="left:100px;text-align:right;width:160px">no maple</span><div id="bar"></div><span class="lb" style="left:822px">mostly maple</span>
+<footer>Source: Natural Resources Canada, National Forest Inventory kNN species maps (2011 base, 250 m, averaged to 1 km); Mapzen Terrain Tiles; Natural Earth. Maple is the sum of all Acer species; sugar maple is over half of it.</footer>
+</div>
+<script>
+const fit=()=>{const s=Math.min(innerWidth/1080,innerHeight/1440);stage.style.transform=`scale(${s})`};fit();addEventListener('resize',fit);
+Promise.all([fetch('data/stats.json').then(r=>r.json()),fetch('data/outlines.json').then(r=>r.json())]).then(([st,o])=>{
+ ol.innerHTML=o.prov_lines.map(d=>`<path d="${d}" stroke="#fff" stroke-opacity=".55" stroke-width="1.6"/>`).join('')+`<path d="${o.canada}" stroke="#3b3d36" stroke-opacity=".55" stroke-width="1.8"/>`;
+ const nm=k=>k.replace('Qu\u00e9bec','Quebec').replace('Newfoundland and Labrador','Newfoundland & Lab.').replace('Northwest Territories','N.W. Territories').replace('Prince Edward Island','Prince Edward Is.');
+ const f=v=>v<.0005?'<0.1%':(v*100).toFixed(v<.1?1:0)+'%';
+ const row=(k,c)=>`<div class="r"><span>${nm(k)}</span><i><b style="width:${Math.max(st[k][0]/.25,.012)*100}%;background:${c}"></b></i><em>${f(st[k][0])}</em></div>`;
+ const most=['Prince Edward Island','Nova Scotia','New Brunswick','Ontario','Qu\u00e9bec'],least=['Alberta','Yukon','Northwest Territories','Saskatchewan','British Columbia'];
+ card.innerHTML=`<h2>Maple share of trees</h2><div class="s">by province, share of tree biomass</div><h3 class="m">MOST MAPLE</h3>${most.map(k=>row(k,'#b02226')).join('')}<h3 class="l">LEAST MAPLE</h3>${least.map(k=>row(k,'#6a8c76')).join('')}<div class="all">All of Canada: <b>${f(st.Canada[0])}</b></div><div class="note">Nunavut, Manitoba and Newfoundland & Labrador left out: almost no maple or almost no forest.</div>`;
+});
+</script></body></html>
