@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>40 Minutes on Paris Transit</title>
+<meta name="description" content="Every street reachable within 40 minutes of Châtelet–Les Halles by metro, RER, tram, bus and a walk, for a Tuesday 8:00 a.m. departure.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css">
+<style>
+  html,body{margin:0;height:100%;background:#07070b;color:#fff;font-family:"IBM Plex Sans",system-ui,sans-serif}
+  #map{position:absolute;inset:0}
+  .maplibregl-ctrl-attrib{background:transparent!important;font-size:10px}
+  .maplibregl-ctrl-attrib *{color:rgba(255,255,255,.4)!important}
+  header{position:absolute;top:18px;left:18px;right:18px;pointer-events:none}
+  .tag{font:400 10px "IBM Plex Mono",monospace;letter-spacing:.14em;color:rgba(255,255,255,.55);margin-bottom:8px}
+  h1{margin:0;font-weight:500;font-size:clamp(24px,5.4vw,38px);line-height:1.1;letter-spacing:-.01em}
+  .sub{margin-top:7px;font-size:13px;color:rgba(255,255,255,.55)}
+  #clock{position:absolute;left:18px;bottom:22px;width:min(220px,60vw)}
+  #num{font-weight:500;font-size:60px;line-height:1;font-variant-numeric:tabular-nums}
+  #num small{font:400 14px "IBM Plex Mono",monospace;color:rgba(255,255,255,.55);margin-left:6px}
+  #bar{position:relative;height:4px;margin-top:12px;background:linear-gradient(90deg,#ffecaa,#ffa64a 35%,#ff5662 67%,#c428aa)}
+  #mark{position:absolute;top:-4px;width:2px;height:12px;background:#fff;left:0}
+  #ticks{display:flex;justify-content:space-between;margin-top:6px;font:400 10px "IBM Plex Mono",monospace;color:rgba(255,255,255,.45)}
+  #replay{position:absolute;right:18px;bottom:34px;background:none;border:1px solid rgba(255,255,255,.35);color:#fff;font:400 12px "IBM Plex Sans",sans-serif;padding:7px 14px;border-radius:0;cursor:pointer}
+  #replay:hover,#replay:focus-visible{background:#fff;color:#000;outline:none}
+</style>
+</head>
+<body>
+<div id="map" role="img" aria-label="Map of Paris with streets colored by how many minutes it takes to reach them by public transit from Châtelet–Les Halles"></div>
+<header>
+  <div class="tag">NETWORK</div>
+  <h1>40 minutes on Paris transit</h1>
+  <div class="sub">From Châtelet–Les Halles, Tuesday 24 November, 08:00 departure</div>
+</header>
+<div id="clock" aria-live="off">
+  <div id="num">0<small>min</small></div>
+  <div id="bar"><div id="mark"></div></div>
+  <div id="ticks"><span>0</span><span>20</span><span>40</span></div>
+</div>
+<button id="replay">Replay</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"></script>
+<script>
+const STOPS=[[0,[255,236,170]],[14,[255,166,74]],[27,[255,86,98]],[40,[196,40,170]]];
+const col=m=>{for(let i=1;i<STOPS.length;i++){const[a,c]=STOPS[i-1],[b,d]=STOPS[i];if(m<=b){const f=(m-a)/(b-a);return`rgb(${c.map((v,j)=>Math.round(v+(d[j]-v)*f)).join()})`}}return'rgb(217,232,74)'};
+const DUR=14000, ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+const map=new maplibregl.Map({container:'map',style:'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json',
+  center:[2.347,48.861],zoom:11.3,pitch:55,bearing:-18,attributionControl:{compact:true},interactive:true});
+let data,ready=0,t0=null,last=[];
+map.once('style.load',()=>{
+  map.getStyle().layers.forEach(l=>{if(l.type==='line'&&/road|bridge|tunnel/.test(l.id)&&!/casing/.test(l.id))map.setPaintProperty(l.id,'line-color','#3b3f4c')});
+  fetch('data/reach.json').then(r=>r.json()).then(d=>{
+    data=d;
+    for(let k=1;k<=40;k++){const ls=d.mins[k];if(!ls)continue;
+      map.addSource('m'+k,{type:'geojson',data:{type:'Feature',geometry:{type:'MultiLineString',coordinates:ls}}});
+      map.addLayer({id:'m'+k,type:'line',source:'m'+k,layout:{'line-cap':'round','line-join':'round'},
+        paint:{'line-color':col(k-.5),'line-opacity':0,'line-width':['interpolate',['linear'],['zoom'],8,.5,11,1.1,14,2.4]}});}
+    map.addSource('o',{type:'geojson',data:{type:'Point',coordinates:d.origin}});
+    map.addLayer({id:'o',type:'circle',source:'o',paint:{'circle-radius':4,'circle-color':'#fff','circle-stroke-width':3,'circle-stroke-color':'rgba(255,255,255,.35)'}});
+    window.ready=1;if(!location.hash)play();
+  });
+});
+function render(p){
+  const e=ease(p),T=40*e;
+  for(let k=1;k<=40;k++){const o=Math.max(0,Math.min(1,T-(k-1)));if(o!==last[k]&&map.getLayer('m'+k)){map.setPaintProperty('m'+k,'line-opacity',o*.95);last[k]=o}}
+  map.jumpTo({zoom:11.3-1.2*e,bearing:-18+14*e,pitch:55});
+  document.getElementById('num').firstChild.nodeValue=Math.round(T);
+  document.getElementById('mark').style.left=(T/40*100)+'%';
+}
+function frame(ts){
+  if(t0===null)t0=ts;
+  const p=Math.min(1,(ts-t0)/DUR);render(p);
+  if(p<1)requestAnimationFrame(frame);
+}
+window.seek=render;
+function play(){t0=null;last=[];requestAnimationFrame(frame)}
+document.getElementById('replay').onclick=()=>{if(data)play()};
+</script>
+</body>
+</html>
