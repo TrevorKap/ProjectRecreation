@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where New York's ten largest ancestry groups live</title>
+<meta name="description" content="Animated 3D map of the ten largest origin and ancestry groups in New York City by census tract, ACS 2020-24.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 14V8m4 6V3m4 11V6' stroke='%2314181c' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14181c;--mute:#505a63;--water:#cdd6db;--land:#eceeef;--rule:#b9c2c8}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--water);color:var(--ink);font:400 14px/1.45 "Libre Franklin",system-ui,sans-serif}
+#map{position:fixed;inset:0;background:var(--water);opacity:0;transition:opacity 2.6s ease-in-out}
+#map.in{opacity:1}
+#card{position:fixed;top:24px;left:24px;width:304px;max-height:calc(100% - 48px);overflow:auto;background:var(--land);border:1px solid var(--ink);padding:16px}
+h1{font-size:24px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+#sub{margin-top:8px;color:var(--mute)}
+#ppl{margin-top:8px;font-variant-numeric:tabular-nums}
+#key{margin-top:16px}
+#steps{display:flex;height:8px}
+#steps i{flex:1;transition:background-color 1.6s ease-in-out}
+#scale{display:flex;justify-content:space-between;margin-top:4px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+#key p{margin-top:8px;font-size:12px;color:var(--mute)}
+#idx{list-style:none;padding:0;margin-top:16px;border-top:1px solid var(--rule)}
+#idx button{all:unset;transition:color .8s ease;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;padding:4px 0;cursor:pointer;color:var(--mute)}
+#idx button:hover{color:var(--ink);text-decoration:underline}
+#idx button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#idx i{width:12px;height:12px;flex:none;transition:transform .8s cubic-bezier(.4,0,.2,1)}
+#idx li.on i{transform:scale(1.35)}
+#idx li.on button{color:var(--ink)}
+#idx .n{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums}
+#pp{all:unset;cursor:pointer;margin-top:12px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+#pp:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+details{margin-top:12px;font-size:12px;color:var(--mute);border-top:1px solid var(--rule);padding-top:8px}
+summary{cursor:pointer;color:var(--ink)}
+details p{margin-top:8px}
+.lab{position:fixed;left:0;top:0;pointer-events:none;font-size:14px;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .9s ease-in-out}
+.lab.show{opacity:1}
+.lab .ln{position:absolute;left:0;bottom:0;width:1px;background:var(--ink)}
+.lab span{position:absolute;padding:0 4px;paint-order:stroke;-webkit-text-stroke:3px var(--land);color:var(--ink)}
+.lab em{font-style:normal;font-weight:400}
+.fade{transition:opacity .6s ease-in-out,transform .6s cubic-bezier(.4,0,.2,1)}
+.sw .fade{opacity:0;transform:translateY(5px)}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
+@media (max-width:700px){#card{top:0;left:0;right:0;width:auto;max-height:46%;border-width:0 0 1px}#idx{display:none}}
+</style>
+</head>
+<body>
+<div id="map" role="img" aria-label="Animated 3D map of New York City. Each needle is a census tract, taller where a larger share of residents report the group shown."></div>
+<aside id="card">
+  <h1 id="nm" class="fade" aria-live="polite"></h1>
+  <p id="sub" class="fade"></p>
+  <p id="ppl" class="fade"></p>
+  <div id="key" class="fade"><div id="steps"></div><div id="scale"><span>0%</span><span id="cap"></span></div><p>Color and needle height show the same share of residents.</p></div>
+  <ol id="idx"></ol>
+  <button id="pp" type="button">Pause</button>
+  <details><summary>Source and notes</summary><p>People can report more than one origin or ancestry, so groups overlap. Hispanic groups come from Hispanic origin, Asian groups from Asian alone or in any combination, the rest from ancestry. Tracts under 300 residents are left blank. Needles appear only where a tract is at least a quarter of the way to the top of the scale.</p><p>Source: US Census Bureau, American Community Survey 5-year estimates 2020-24, tables B03001, B02018 and B04006.</p></details>
+</aside>
+<script src="https://unpkg.com/deck.gl@8.9.36/dist.min.js"></script>
+<script>
+/*DATA*/</script>
+<script>
+const NOUN=["Dominican","Chinese","Puerto Rican","Italian","Irish","Mexican","German","Indian","Jamaican","Ecuadorian"];
+const ORIGIN=[0,1,2,5,7,9]; // Hispanic origin or Asian group; the rest are ancestry
+const D=9000,HMAX=6000,TR=2800,CARD=352,RM=matchMedia('(prefers-reduced-motion:reduce)').matches,SW=RM?0:1;
+const sm=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,ease=x=>x<0?0:x>1?1:1-Math.pow(1-x,3);
+const $=id=>document.getElementById(id);
+const short=n=>n.replace(/\(.*?\)/,'').split('-')[0].trim();
+const fmt=n=>(n>=1e5?Math.round(n/1e3)*1e3:Math.round(n/100)*100).toLocaleString('en-US');
+const hex=h=>{const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]};
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+const LAND=[236,238,239];
+const ramp=(rgb,r)=>{const tint=mix(rgb,LAND,.8);return r<=.5?mix(tint,rgb,r/.5):mix(rgb,rgb.map(v=>v*.55),(r-.5)/.5)};
+const css=c=>`rgb(${c.join(',')})`;
+// the index list doubles as the colour key
+GROUPS.forEach((g,i)=>{const li=document.createElement('li');li.innerHTML=`<button type="button"><i style="background:${g.color}"></i>${NOUN[i]}<span class="n">${fmt(g.total)}</span></button>`;li.firstChild.onclick=()=>go(i);$('idx').appendChild(li)});
+const labEls=[0,1,2].map(()=>{const d=document.createElement('div');d.className='lab';d.innerHTML='<div class="ln"></div><span></span>';document.body.appendChild(d);return d});
+
+let cur=0,t0=performance.now(),paused=false,pausedAt=0,intro=true,started=false,Z=9.25,SHIFT=0,SHIFTY=0;
+function size(){const w=innerWidth,h=innerHeight,wide=w>700,aw=wide?w-CARD:w,ah=wide?h:h*.54;
+  Z=9.25+Math.log2(Math.min(ah/960*1.6,aw/(wide?540:640)));const mpp=40075016*Math.cos(40.7*Math.PI/180)/(512*Math.pow(2,Z));
+  SHIFT=wide?(CARD/2)*mpp/(111320*Math.cos(40.7*Math.PI/180)):70*mpp/(111320*Math.cos(40.7*Math.PI/180));SHIFTY=wide?0:h*.2*mpp/111320}
+addEventListener('resize',size);size();
+const deckgl=new deck.Deck({parent:$('map'),views:new deck.MapView({controller:false}),viewState:{longitude:-74,latitude:40.7,zoom:Z,pitch:52,bearing:-18},controller:false,parameters:{clearColor:[.8,.84,.86,1]},layers:[]});
+function layers(f){
+  const g=GROUPS[cur],key='s'+cur,rgb=hex(g.color),tr={duration:TR,easing:sm};
+  return[
+    new deck.GeoJsonLayer({id:'base',data:TRACTS,stroked:true,filled:true,lineWidthMinPixels:.5,getLineColor:[20,24,28,38],
+      getFillColor:d=>{const r=Math.min(1,d.properties[key]/g.cap);return r<.02?[...LAND,255]:[...ramp(rgb,r),255]},updateTriggers:{getFillColor:[cur]},transitions:{getFillColor:tr}}),
+    new deck.GeoJsonLayer({id:'ext',data:SPIKES,extruded:true,filled:true,stroked:false,elevationScale:f,
+      getElevation:d=>Math.min(1,d.properties[key]/g.cap)*HMAX,
+      getFillColor:d=>{const r=Math.min(1,d.properties[key]/g.cap);return r<.25?[0,0,0,0]:[...ramp(rgb,Math.min(1,r*.75+.25)).map(v=>Math.round(v*.8)),255]},
+      material:{ambient:.9,diffuse:.3,shininess:8,specularColor:[255,255,255]},
+      updateTriggers:{getElevation:[cur],getFillColor:[cur]},transitions:{getFillColor:tr}})];
+}
+let shown=0,cRaf=0;
+function countTo(n){cancelAnimationFrame(cRaf);const a=shown,s0=performance.now();const f=now=>{const k=Math.min(1,(now-s0)/1400),e=1-Math.pow(1-k,3);shown=a+(n-a)*e;$('ppl').textContent='About '+fmt(shown)+' people citywide.';if(k<1)cRaf=requestAnimationFrame(f)};cRaf=requestAnimationFrame(f)}
+function setText(i){
+  const g=GROUPS[i],rgb=hex(g.color);
+  $('nm').textContent=NOUN[i]+' New Yorkers';
+  $('sub').textContent='Share of residents in each census tract who report '+NOUN[i]+(ORIGIN.includes(i)?' origin.':' ancestry.');
+  countTo(g.total);
+  $('cap').textContent=g.cap+'%+';
+  if(!$('steps').children.length)$('steps').innerHTML='<i></i><i></i><i></i><i></i><i></i>';
+  [...$('steps').children].forEach((el,k)=>el.style.background=css(ramp(rgb,[.12,.3,.5,.75,1][k])));
+  [...$('idx').children].forEach((li,k)=>li.className=k===i?'on':'');
+  labEls.forEach((el,k)=>{const l=g.labels[k];if(l)el.querySelector('span').innerHTML=`${short(l.n)} <em>${l.s}%</em>`});
+}
+function go(i){
+  const first=!started;started=true;cur=i;t0=performance.now();labEls.forEach(e=>e.classList.remove('show'));
+  if(first)setText(i);else{document.body.classList.add('sw');setTimeout(()=>{setText(i);document.body.classList.remove('sw')},600)}
+}
+function tick(now){
+  if(!paused){
+    let t=now-t0;if(t>=D){go((cur+1)%GROUPS.length);t=0}
+    const st=cur===0&&intro?1600:600;if(cur>0)intro=false;
+    const f=Math.min(ease((t-st)/2600),1-sm(Math.max(0,Math.min(1,(t-(D-1500))/1500))));
+    const total=cur*D+t,view={longitude:-74-SHIFT,latitude:40.7+SHIFTY,zoom:Z,pitch:52-3*SW*Math.sin(total/6000),bearing:-18+14*SW*Math.sin(total/7000)};
+    deckgl.setProps({viewState:view,layers:layers(Math.max(f,.0001))});$('map').classList.add('in');
+    const vp=new deck.WebMercatorViewport({...view,width:innerWidth,height:innerHeight}),g=GROUPS[cur],placed=[];
+    labEls.forEach((el,k)=>{const l=g.labels[k];if(!l)return;
+      const b=vp.project([l.c[0],l.c[1],0]),tp=vp.project([l.c[0],l.c[1],Math.min(1,l.m/g.cap)*HMAX*f]);
+      const flip=b[0]>innerWidth*.62,x0=flip?b[0]-170:b[0],x1=flip?b[0]:b[0]+170;
+      let lift=0;for(let n=0;n<4;n++){if(placed.some(p=>x0<p.x1&&x1>p.x0&&Math.abs(p.y-(tp[1]-lift))<22))lift+=24}
+      placed.push({x0,x1,y:tp[1]-lift});
+      const hh=b[1]-tp[1]+lift,sp=el.querySelector('span');
+      el.style.transform=`translate(${b[0]}px,${b[1]}px)`;el.querySelector('.ln').style.height=hh+'px';
+      sp.style.bottom=hh+'px';sp.style.left=flip?'auto':'0';sp.style.right=flip?'0':'auto';
+      el.classList.toggle('show',t>3300&&t<D-1600)});
+  }
+  requestAnimationFrame(tick);
+}
+function toggle(){paused=!paused;$('pp').textContent=paused?'Play':'Pause';if(paused)pausedAt=performance.now();else t0+=performance.now()-pausedAt}
+$('pp').onclick=toggle;
+addEventListener('keydown',e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();toggle()}if(e.code==='ArrowRight')go((cur+1)%10);if(e.code==='ArrowLeft')go((cur+9)%10)});
+go(0);requestAnimationFrame(tick);
+</script>
+</body>
+</html>
