@@ -1,0 +1,275 @@
+{
+ "AZ": {
+  "state": "Arizona",
+  "show": "Chambers",
+  "color": "#6b5b73",
+  "img": null,
+  "place": "Arizona"
+ },
+ "CA": {
+  "state": "California",
+  "show": "Cobra Kai",
+  "color": "#b3261e",
+  "img": null,
+  "place": "Los Angeles (San Fernando Valley)"
+ },
+ "CO": {
+  "state": "Colorado",
+  "show": "The Ranch",
+  "color": "#8a6a3c",
+  "img": null,
+  "place": "Garrison, Colorado (fictional)"
+ },
+ "CT": {
+  "state": "Connecticut",
+  "show": "Gilmore Girls: A Year in the Life",
+  "color": "#b5651d",
+  "img": null,
+  "place": "Stars Hollow, Connecticut (fictional)"
+ },
+ "DC": {
+  "state": "District of Columbia",
+  "show": "House of Cards",
+  "color": "#8b1a1a",
+  "img": null,
+  "place": "Washington, D.C."
+ },
+ "FL": {
+  "state": "Florida",
+  "show": "Griselda",
+  "color": "#e0457b",
+  "img": null,
+  "place": "Miami"
+ },
+ "GA": {
+  "state": "Georgia",
+  "show": "Raising Dion",
+  "color": "#2a6fdb",
+  "img": null,
+  "place": "Atlanta"
+ },
+ "IL": {
+  "state": "Illinois",
+  "show": "Chicago Party Aunt",
+  "color": "#e8a23a",
+  "img": null,
+  "place": "Chicago"
+ },
+ "IN": {
+  "state": "Indiana",
+  "show": "Stranger Things",
+  "color": "#d1202f",
+  "img": "https://upload.wikimedia.org/wikipedia/commons/3/38/Stranger_Things_logo.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+  "place": "Hawkins, Indiana (fictional)"
+ },
+ "MA": {
+  "state": "Massachusetts",
+  "show": "Ginny & Georgia",
+  "color": "#c9a35a",
+  "img": null,
+  "place": "Wellsbury"
+ },
+ "MO": {
+  "state": "Missouri",
+  "show": "Ozark",
+  "color": "#1f4e5f",
+  "img": null,
+  "place": "Lake of the Ozarks"
+ },
+ "NV": {
+  "state": "Nevada",
+  "show": "Obliterated",
+  "color": "#c9a227",
+  "img": null,
+  "place": "Las Vegas"
+ },
+ "NY": {
+  "state": "New York",
+  "show": "Orange Is the New Black",
+  "color": "#e8731a",
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Orange_is_the_new_Black_Logo.svg/960px-Orange_is_the_new_Black_Logo.svg.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "place": "Litchfield Penitentiary, upstate New York (fictional)"
+ },
+ "NC": {
+  "state": "North Carolina",
+  "show": "Outer Banks",
+  "color": "#1b8fa8",
+  "img": null,
+  "place": "Outer Banks"
+ },
+ "OH": {
+  "state": "Ohio",
+  "show": "Devil in Ohio",
+  "color": "#7a1f1f",
+  "img": null,
+  "place": "Amariah, Ohio (fictional)"
+ },
+ "OR": {
+  "state": "Oregon",
+  "show": "Trinkets",
+  "color": "#e5646f",
+  "img": null,
+  "place": "Portland"
+ },
+ "SC": {
+  "state": "South Carolina",
+  "show": "Sweet Magnolias",
+  "color": "#d9788f",
+  "img": null,
+  "place": "Serenity, South Carolina (fictional)"
+ },
+ "TX": {
+  "state": "Texas",
+  "show": "America's Sweethearts: Dallas Cowboys Cheerleaders",
+  "color": "#1f3a6a",
+  "img": null,
+  "place": "Dallas"
+ },
+ "VT": {
+  "state": "Vermont",
+  "show": "Wednesday",
+  "color": "#2e2a3a",
+  "img": null,
+  "place": "Jericho, Vermont (Nevermore Academy)"
+ },
+ "WA": {
+  "state": "Washington",
+  "show": "Maid",
+  "color": "#2f5d6e",
+  "img": null,
+  "place": "Skagit County area"
+ },
+ "WI": {
+  "state": "Wisconsin",
+  "show": "Monster: The Jeffrey Dahmer Story",
+  "color": "#6b4a2b",
+  "img": null,
+  "place": "Milwaukee"
+ },
+ "UT": {
+  "state": "Utah",
+  "show": "American Primeval",
+  "color": "#8a6a3a",
+  "img": null,
+  "place": "Utah Territory, 1857"
+ },
+ "ID": {
+  "state": "Idaho",
+  "show": "Spinning Out",
+  "color": "#2f5a52",
+  "img": null,
+  "place": "Sun Valley"
+ },
+ "PA": {
+  "state": "Pennsylvania",
+  "show": "Hemlock Grove",
+  "color": "#222222",
+  "img": null,
+  "place": "Hemlock Grove"
+ },
+ "MI": {
+  "state": "Michigan",
+  "show": "The OA",
+  "color": "#1b7a6e",
+  "img": null,
+  "place": "Michigan"
+ },
+ "WY": {
+  "state": "Wyoming",
+  "show": "Longmire",
+  "color": "#7a5a2a",
+  "img": null,
+  "place": "Absaroka County"
+ },
+ "TN": {
+  "state": "Tennessee",
+  "show": "Dolly Parton's Heartstrings",
+  "color": "#b0508a",
+  "img": null,
+  "place": "Tennessee"
+ },
+ "OK": {
+  "state": "Oklahoma",
+  "show": "Tiger King",
+  "color": "#d96a1e",
+  "img": null,
+  "place": "Wynnewood"
+ },
+ "KS": {
+  "state": "Kansas",
+  "show": "Little House on the Prairie",
+  "color": "#5a7a3a",
+  "img": null,
+  "place": "Independence"
+ },
+ "KY": {
+  "state": "Kentucky",
+  "show": "The Queen's Gambit",
+  "color": "#2a3a5a",
+  "img": null,
+  "place": "Lexington"
+ },
+ "ME": {
+  "state": "Maine",
+  "show": "Wet Hot American Summer: First Day of Camp",
+  "color": "#2f7a4a",
+  "img": null,
+  "place": "Camp Firewood (fictional)"
+ },
+ "MS": {
+  "state": "Mississippi",
+  "show": "She the People",
+  "color": "#8a3a6a",
+  "img": null,
+  "place": "Mississippi"
+ },
+ "NJ": {
+  "state": "New Jersey",
+  "show": "Big Mistakes",
+  "color": "#b04a2a",
+  "img": null,
+  "place": "Glenview (fictional)"
+ },
+ "NM": {
+  "state": "New Mexico",
+  "show": "Godless",
+  "color": "#7a4a2a",
+  "img": null,
+  "place": "La Belle (fictional)"
+ },
+ "AR": {
+  "state": "Arkansas",
+  "show": "Unlocked: A Jail Experiment",
+  "color": "#4a5a6a",
+  "img": null,
+  "place": "Little Rock"
+ },
+ "VA": {
+  "state": "Virginia",
+  "show": "Mindhunter",
+  "color": "#3a4a3a",
+  "img": null,
+  "place": "Quantico"
+ },
+ "LA": {
+  "state": "Louisiana",
+  "show": "Jailbirds New Orleans",
+  "color": "#6a4a2a",
+  "img": null,
+  "place": "New Orleans"
+ },
+ "HI": {
+  "state": "Hawaii",
+  "show": "Terrace House: Aloha State",
+  "color": "#2a8a9a",
+  "img": null,
+  "place": "Oahu"
+ },
+ "AK": {
+  "state": "Alaska",
+  "show": "Outlast",
+  "color": "#3a5a4a",
+  "img": null,
+  "place": "Southeast Alaska"
+ }
+}
