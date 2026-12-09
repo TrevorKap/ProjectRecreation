@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where New York's ten largest ancestry groups live</title>
+<meta name="description" content="Animated 3D map of where New York City's ten largest origin and ancestry groups live, from ACS 2020-24 census tract data.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 14V8m4 6V3m4 11V6' stroke='%2314181c' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14181c;--mute:#505a63;--water:#cdd6db;--land:#eceeef;--rule:#b9c2c8}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--water);color:var(--ink);font:400 14px/1.45 "Libre Franklin",system-ui,sans-serif}
+#map{position:fixed;inset:0;display:block;width:100%;height:100%}
+#card{position:fixed;top:32px;left:32px;bottom:24px;width:300px;display:flex;flex-direction:column;overflow:auto;paint-order:stroke;-webkit-text-stroke:3px var(--water)}
+h1{font-size:22px;line-height:1.1;font-weight:600}
+h1 b{display:block;font-size:46px;font-weight:700;letter-spacing:-.02em;line-height:1.02;white-space:nowrap}
+#ppl{margin-top:12px;font-variant-numeric:tabular-nums;border-top:2px solid var(--ink);padding-top:8px}
+#key{margin-top:20px}
+#steps{display:flex;height:10px}
+#steps i{flex:1;transition:background-color 1.6s ease-in-out}
+#scale{display:flex;justify-content:space-between;margin-top:4px;font-size:12px;font-variant-numeric:tabular-nums}
+#sub{margin-top:4px;font-size:13px}
+#idx{list-style:none;padding:0;margin-top:24px}
+#idx button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:92px 1fr 58px;align-items:center;gap:8px;width:100%;padding:3px 0;font-size:13px;cursor:pointer;color:var(--mute);transition:color .8s ease}
+#idx button:hover{color:var(--ink);text-decoration:underline}
+#idx button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#idx i{display:block;height:8px;background:#98a5ad;transition:background-color .8s ease,height .8s ease}
+#idx li.on button{color:var(--ink);font-weight:700}
+#idx li.on i{height:12px}
+#idx .n{text-align:right;padding-right:4px;font-variant-numeric:tabular-nums}
+#foot{margin-top:auto;padding-top:16px;font-size:12px;color:var(--mute)}
+#pp{all:unset;cursor:pointer;margin-top:8px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+#pp:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+details{display:inline-block;margin-left:16px;vertical-align:top;margin-top:8px}
+summary{cursor:pointer;color:var(--ink)}
+details p{margin-top:8px}
+.rec #pp,.rec details{display:none}
+.lab{position:fixed;left:0;top:0;pointer-events:none;font-size:14px;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .9s ease-in-out}
+.lab.show{opacity:1}
+.lab .ln{position:absolute;left:0;bottom:0;width:1px;background:var(--ink)}
+.lab span{position:absolute;padding:0 4px;paint-order:stroke;-webkit-text-stroke:3px var(--land);color:var(--ink)}
+.ctx{position:fixed;left:0;top:0;pointer-events:none;font-size:13px;font-style:italic;color:var(--mute);white-space:nowrap;paint-order:stroke;-webkit-text-stroke:3px rgba(236,238,239,.85)}
+.lab em{font-style:normal;font-weight:400}
+.fade{transition:opacity .6s ease-in-out,transform .6s cubic-bezier(.4,0,.2,1)}
+.sw .fade{opacity:0;transform:translateY(5px)}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
+@media (max-width:700px){#card{top:12px;left:16px;right:16px;bottom:auto;width:auto;max-height:46%}#idx{display:none}}
+</style>
+</head>
+<body>
+<canvas id="map" role="img" aria-label="Animated 3D map of New York City. Terrain rises and darkens where a larger share of census-tract residents report the group named in the title."></canvas>
+<aside id="card">
+  <h1 id="nm" class="fade" aria-live="polite"></h1>
+  <p id="ppl" class="fade"></p>
+  <div id="key" class="fade"><div id="steps"><i></i><i></i><i></i><i></i><i></i></div><div id="scale"><span>0%</span><span id="cap"></span></div><p id="sub"></p></div>
+  <ol id="idx" aria-label="Ten largest groups by people citywide"></ol>
+  <div id="foot"><p>US Census Bureau, ACS 2020-24. People can report more than one origin or ancestry. Basemap: Esri, OpenStreetMap contributors.</p><button id="pp" type="button">Pause</button>
+  <details><summary>Source and notes</summary><p>People can report more than one origin or ancestry, so groups overlap. Hispanic groups come from Hispanic origin, Asian groups from Asian alone or in any combination, the rest from ancestry. Tracts under 300 residents are left blank.</p><p>Source: US Census Bureau, American Community Survey 5-year estimates 2020-24, tables B03001, B02018 and B04006. Basemap: Esri, HERE, Garmin, OpenStreetMap contributors.</p></details></div>
+</aside>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/*DATA*/</script>
+<script>
+const NOUN=["Dominican","Chinese","Puerto Rican","Italian","Irish","Mexican","German","Indian","Jamaican","Ecuadorian"];
+const ORIGIN=[0,1,2,5,7,9];
+const D=9500,HMAX=8500,CARD=352;
+const $=id=>document.getElementById(id);
+const sm=x=>x<=0?0:x>=1?1:x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,ease=x=>x<=0?0:x>=1?1:1-Math.pow(1-x,3);
+const hex=h=>{const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]};
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+const LAND=[236,238,239],css=c=>`rgb(${c.join(',')})`;
+const ramp=(rgb,r)=>{const tint=mix(rgb,LAND,.8);return r<=.5?mix(tint,rgb,r/.5):mix(rgb,rgb.map(v=>v*.55),(r-.5)/.5)};
+const short=n=>n.replace(/\(.*?\)/,'').split('-')[0].trim();
+const fmt=n=>(n>=1e5?Math.round(n/1e3)*1e3:Math.round(n/100)*100).toLocaleString('en-US');
+const {W,H,CELL}=GRID,N=W*H;
+GROUPS.forEach(g=>{const b=atob(g.a);g.v=Uint8Array.from(b,c=>c.charCodeAt(0));g.rgb=hex(g.color);
+  g.r=new Float32Array(N);for(let k=0;k<N;k++)g.r[k]=g.v[k]?(g.v[k]-1)/254:0});
+GROUPS.forEach((g,i)=>{const li=document.createElement('li');li.innerHTML=`<button type="button">${NOUN[i]}<i style="width:${100*g.total/GROUPS[0].total}%"></i><span class="n">${fmt(g.total)}</span></button>`;li.firstChild.onclick=()=>go(i);$('idx').appendChild(li)});
+// scene: heights and colors are computed on the GPU, so each frame only sets a few uniforms
+const R=new THREE.WebGLRenderer({canvas:$('map'),antialias:true});R.setClearColor(0xcdd6db,1);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(28,1,1000,900000);cam.up.set(0,0,1);
+const pos=new Float32Array(N*3);
+for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i;pos[3*k]=(i+.5-W/2)*CELL;pos[3*k+1]=(H/2-j-.5)*CELL}
+const v0=GROUPS[0].v,idx=[];
+for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){const a=j*W+i,b=a+1,c=a+W,d=c+1;
+  if((v0[a]>0)+(v0[b]>0)+(v0[c]>0)+(v0[d]>0)>=4)idx.push(a,c,b,b,c,d)}
+// skirt: a wall under every boundary edge so hills are solid from the side
+const edges=new Map(),sk=new Map(),orig=[];
+for(let t=0;t<idx.length;t+=3)for(let e=0;e<3;e++){const a=idx[t+e],b=idx[t+(e+1)%3],key=Math.min(a,b)*N+Math.max(a,b),o=edges.get(key);o?o[2]++:edges.set(key,[a,b,1])}
+const skv=v=>{let s=sk.get(v);if(s===undefined){s=N+orig.length;sk.set(v,s);orig.push(v)}return s};
+edges.forEach(([a,b,c])=>{if(c===1){const a2=skv(a),b2=skv(b);idx.push(a,b,b2,a,b2,a2)}});
+const NS=N+orig.length,pos2=new Float32Array(NS*3),aS=new Float32Array(NS);pos2.set(pos);
+orig.forEach((v,k)=>{pos2[3*(N+k)]=pos[3*v];pos2[3*(N+k)+1]=pos[3*v+1];aS[N+k]=1});
+GROUPS.forEach(g=>{const r2=new Float32Array(NS);r2.set(g.r);orig.forEach((v,k)=>r2[N+k]=g.r[v]);g.r=r2});
+const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos2,3));geo.setAttribute('aS',new THREE.BufferAttribute(aS,1));
+const attrs=GROUPS.map(g=>new THREE.BufferAttribute(g.r,1));geo.setAttribute('aR',attrs[0]);
+geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx),1));
+const U={uF:{value:0},uVis:{value:0},uCol:{value:new THREE.Vector3()},uLand:{value:new THREE.Vector3(LAND[0]/255,LAND[1]/255,LAND[2]/255)},uH:{value:HMAX}};
+const mat=new THREE.ShaderMaterial({uniforms:U,transparent:true,side:THREE.DoubleSide,
+  vertexShader:`attribute float aR,aS;uniform float uF,uH;varying float vR;varying vec3 vP;
+    void main(){vR=aR;vec3 p=position;p.z=aS>.5?-150.:pow(max(aR,0.),1.35)*uH*uF;vP=p;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+  fragmentShader:`uniform vec3 uCol,uLand;uniform float uVis;varying float vR;varying vec3 vP;
+    void main(){float r=clamp(vR,0.,1.);vec3 tint=mix(uCol,uLand,.8);
+      vec3 b=r<=.5?mix(tint,uCol,r/.5):mix(uCol,uCol*.55,(r-.5)/.5);vec3 c=mix(uLand,b,smoothstep(0.,.06,r));
+      vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));
+      float sh=clamp(.6+.4*max(dot(n,normalize(vec3(-.5,-.6,.8))),0.)/.8,.0,1.08);
+      gl_FragColor=vec4(c*sh,uVis*smoothstep(0.,.07,r));}`});
+// basemap: Esri light gray tiles stitched into one texture on a ground plane, faded into the page color at its edges
+const BM={z:11,lon:[-74.6,-73.4],lat:[40.3,41.1]},nT=1<<BM.z,tx=l=>(l+180)/360*nT,ty=l=>(1-Math.log(Math.tan(l*Math.PI/180)+1/Math.cos(l*Math.PI/180))/Math.PI)/2*nT;
+const bx0=Math.floor(tx(BM.lon[0])),bx1=Math.floor(tx(BM.lon[1])),by0=Math.floor(ty(BM.lat[1])),by1=Math.floor(ty(BM.lat[0])),TS=256;
+const bc=document.createElement('canvas');bc.width=(bx1-bx0+1)*TS;bc.height=(by1-by0+1)*TS;const bg=bc.getContext('2d');bg.fillStyle='#cdd6db';bg.fillRect(0,0,bc.width,bc.height);
+const btex=new THREE.CanvasTexture(bc);btex.anisotropy=8;btex.minFilter=THREE.LinearMipmapLinearFilter;
+let pend=0,readyAt=-1;const bdone=()=>{if(readyAt<0){btex.needsUpdate=true;readyAt=performance.now()}},settle=()=>{if(--pend===0)bdone()};setTimeout(bdone,8000);
+for(let x=bx0;x<=bx1;x++)for(let y=by0;y<=by1;y++){pend++;const im=new Image();im.crossOrigin='anonymous';
+  im.onload=()=>{bg.drawImage(im,(x-bx0)*TS,(y-by0)*TS,TS,TS);settle()};im.onerror=settle;
+  im.src=`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${BM.z}/${y}/${x}`}
+{const G=24,bp=[],bu=[],bi=[],X0=bx0,Xs=bx1-bx0+1,Y0=by0,Ys=by1-by0+1;
+  for(let j=0;j<=G;j++)for(let i=0;i<=G;i++){const a=X0+Xs*i/G,b=Y0+Ys*j/G,lon=a/nT*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*b/nT)))*180/Math.PI;
+    bp.push(((lon-GRID.lon0)/GRID.dlon-W/2)*CELL,(H/2-(GRID.lat1-lat)/GRID.dlat)*CELL,-20);bu.push(i/G,1-j/G)}
+  for(let j=0;j<G;j++)for(let i=0;i<G;i++){const a=j*(G+1)+i;bi.push(a,a+1,a+G+1,a+1,a+G+2,a+G+1)}
+  const bgm=new THREE.BufferGeometry();bgm.setAttribute('position',new THREE.Float32BufferAttribute(bp,3));bgm.setAttribute('uv',new THREE.Float32BufferAttribute(bu,2));bgm.setIndex(bi);
+  const bm=new THREE.Mesh(bgm,new THREE.ShaderMaterial({uniforms:{map:{value:btex}},side:THREE.DoubleSide,
+    vertexShader:'varying vec2 vU;varying vec3 vW;void main(){vU=uv;vW=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform sampler2D map;varying vec2 vU;varying vec3 vW;void main(){vec3 bg=vec3(.8039,.8392,.8588);vec3 c=texture2D(map,vU).rgb;float d=length(vec2(vW.x/52000.,vW.y/46000.));gl_FragColor=vec4(mix(c,bg,smoothstep(.7,1.,d)),1.);}'}));
+  bm.frustumCulled=false;scene.add(bm)}
+const mesh=new THREE.Mesh(geo,mat);mesh.frustumCulled=false;scene.add(mesh);
+const lmat=new THREE.LineBasicMaterial({color:0x14181c,transparent:true,opacity:.5});
+OUTLINE.forEach(r=>{const p=[];for(let k=0;k<r.length;k+=2)p.push(new THREE.Vector3(r[k],r[k+1],30));scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),lmat))});
+// context labels for the surroundings
+const CTX=[["New Jersey",-74.38,40.78],["Westchester County",-73.82,41.08],["Nassau County",-73.58,40.7],["Long Island Sound",-73.55,40.97],["Atlantic Ocean",-73.9,40.38],["Connecticut",-73.45,41.15]].map(([n,lo,la])=>{const d=document.createElement('div');d.className='ctx';d.textContent=n;document.body.appendChild(d);return{d,x:((lo-GRID.lon0)/GRID.dlon-W/2)*CELL,y:(H/2-(GRID.lat1-la)/GRID.dlat)*CELL}});
+// labels
+const labEls=[0,1,2].map(()=>{const d=document.createElement('div');d.className='lab';d.innerHTML='<div class="ln"></div><span></span>';document.body.appendChild(d);return d});
+let anch=[];
+function anchors(g){return g.labels.map(l=>{
+  const ci=(l.c[0]-GRID.lon0)/GRID.dlon-.5,cj=(GRID.lat1-l.c[1])/GRID.dlat-.5;let best=-1,bi=0,bj=0;
+  for(let dj=-4;dj<=4;dj++)for(let di=-4;di<=4;di++){const i=Math.round(ci)+di,j=Math.round(cj)+dj;if(i<0||j<0||i>=W||j>=H)continue;const v=g.r[j*W+i];if(v>best){best=v;bi=i;bj=j}}
+  return{x:(bi+.5-W/2)*CELL,y:(H/2-bj-.5)*CELL,r:Math.max(0,best)}})}
+let cur=0,t0=performance.now(),paused=false,pausedAt=0,intro=true,started=false,busy=false,SW=matchMedia('(prefers-reduced-motion:reduce)').matches?0:1,vw=1,vh=1,wide=true,DIST=1e5;
+function size(){vw=innerWidth;vh=innerHeight;wide=vw>700;R.setPixelRatio(Math.min(devicePixelRatio||1,1.5));R.setSize(vw,vh,false);
+  const aw=wide?vw-CARD:vw,ah=wide?vh:vh*.54,t=Math.tan(cam.fov*Math.PI/360);cam.aspect=vw/vh;
+  DIST=1.12*Math.max(58000*(vw/aw)/(2*t*cam.aspect),40000*(vh/ah)/(2*t));
+  cam.setViewOffset(vw,vh,wide?-CARD/2:0,wide?-vh*.04:-vh*.23,vw,vh);cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+if(navigator.webdriver)document.body.classList.add('rec');
+function setCam(total){
+  const bearing=(-18+14*SW*Math.sin(total/7000))*Math.PI/180,pitch=(54-3*SW*Math.sin(total/6000))*Math.PI/180,
+    el=Math.PI/2-pitch,hd=DIST*Math.cos(el);
+  cam.position.set(-Math.sin(bearing)*hd,-Math.cos(bearing)*hd,DIST*Math.sin(el));cam.lookAt(0,0,0)}
+let shown=GROUPS[0].total,cRaf=0;
+function countTo(n){cancelAnimationFrame(cRaf);const a=shown,s0=performance.now();const f=now=>{const k=Math.min(1,(now-s0)/1400),e=1-Math.pow(1-k,3);shown=a+(n-a)*e;$('ppl').textContent='About '+fmt(shown)+' people citywide.';if(k<1)cRaf=requestAnimationFrame(f)};cRaf=requestAnimationFrame(f)}
+function setText(i){
+  const g=GROUPS[i],rgb=g.rgb;
+  $('nm').innerHTML=`<b style="color:${css(mix(rgb,[0,0,0],.15))}">${NOUN[i]}</b>New Yorkers`;
+  $('sub').textContent='Share of residents reporting '+NOUN[i]+(ORIGIN.includes(i)?' origin':' ancestry')+'. Higher and darker means more.';
+  countTo(g.total);$('cap').textContent=g.cap+'%+';
+  [...$('steps').children].forEach((el,k)=>el.style.background=css(ramp(rgb,[.12,.3,.5,.75,1][k])));
+  [...$('idx').children].forEach((li,k)=>{li.className=k===i?'on':'';li.querySelector('i').style.background=k===i?GROUPS[k].color:''});
+  labEls.forEach((el,k)=>{const l=g.labels[k];if(l)el.querySelector('span').innerHTML=`${short(l.n)} <em>${l.s}%</em>`});
+  U.uCol.value.set(rgb[0]/255,rgb[1]/255,rgb[2]/255);geo.setAttribute('aR',attrs[i]);anch=anchors(g)}
+function go(i){
+  if(busy)return;labEls.forEach(e=>e.classList.remove('show'));
+  const apply=()=>{cur=i;t0=performance.now();setText(i);document.body.classList.remove('sw');busy=false};
+  if(!started){started=true;apply();return}
+  busy=true;document.body.classList.add('sw');
+  if(t0+D-performance.now()<700)apply();else{U.uVis.value=0;setTimeout(apply,550)}}
+const placed=[];let camT=0,last=0;
+function frame(now){
+  const g=GROUPS[cur],tIn=0,first=cur===0&&intro,t=now-t0;
+  const vis=sm(t/(first?800:1500))*(1-sm((t-(D-1800))/1300)),f=Math.min(ease((t-(first?100:500))/(first?2200:2800)),1-sm((t-(D-1800))/1500));
+  if(cur>0)intro=false;
+  setCam(camT);U.uF.value=Math.max(f,.001);U.uVis.value=vis;lmat.opacity=.35+.15*vis;
+  if(t>D-1000)document.body.classList.add('sw');
+  R.render(scene,cam);placed.length=0;
+  CTX.forEach(c=>{const p=new THREE.Vector3(c.x,c.y,0).project(cam);c.d.style.transform=`translate(${(p.x+1)/2*vw}px,${(1-p.y)/2*vh}px) translate(-50%,-50%)`});
+  labEls.forEach((el,k)=>{const a=anch[k];if(!a)return;
+    const hgt=Math.pow(a.r,1.35)*HMAX*Math.max(f,.001),
+      b=new THREE.Vector3(a.x,a.y,0).project(cam),tp=new THREE.Vector3(a.x,a.y,hgt).project(cam),
+      bx=(b.x+1)/2*vw,by=(1-b.y)/2*vh,ty=(1-tp.y)/2*vh,open=t<3300||a.lift===undefined,flip=open?bx>vw*.62:a.flip,x0=flip?bx-170:bx,x1=flip?bx:bx+170;
+    let lift=open?0:a.lift;if(open)for(let n=0;n<4;n++){if(placed.some(p=>x0<p.x1&&x1>p.x0&&Math.abs(p.y-(ty-lift))<22))lift+=24}
+    a.lift=lift;a.flip=flip;placed.push({x0,x1,y:ty-lift});
+    const hh=Math.max(by-ty+lift,0),sp=el.querySelector('span');
+    el.style.transform=`translate(${bx}px,${by}px)`;el.querySelector('.ln').style.height=hh+'px';
+    sp.style.bottom=hh+'px';sp.style.left=flip?'auto':'0';sp.style.right=flip?'0':'auto';
+    el.classList.toggle('show',t>tIn+3300&&t<D-1900)})}
+function tick(now){
+  const dt=last?Math.min(now-last,100):0;last=now;
+  const hold=readyAt<0||now-readyAt<900;if(hold)t0=now;else if(!paused)camT+=dt;
+  if(!paused){if(!busy&&now-t0>=D-450)go((cur+1)%GROUPS.length);frame(now)}
+  requestAnimationFrame(tick)}
+function toggle(){paused=!paused;$('pp').textContent=paused?'Play':'Pause';if(paused)pausedAt=performance.now();else t0+=performance.now()-pausedAt}
+$('pp').onclick=toggle;
+addEventListener('keydown',e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();toggle()}if(e.code==='ArrowRight')go((cur+1)%GROUPS.length);if(e.code==='ArrowLeft')go((cur+GROUPS.length-1)%GROUPS.length)});
+go(0);requestAnimationFrame(tick);
+</script>
+</body>
+</html>
