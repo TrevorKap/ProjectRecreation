@@ -1,0 +1,997 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The 2026 World Tour</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<style>
+  :root{
+    --bg:#07090B;
+    --panel:#0C1114;
+    --panel-2:#0F1519;
+    --panel-border:rgba(234,242,239,0.14);
+    --ink:#EAF2EF;
+    --ink-soft:#9FB6B0;
+    --ink-faint:#5B6E69;
+    --line:rgba(234,242,239,0.08);
+    --early:#00D2BE;
+    --late:#FF8000;
+    --upcoming:#7E918C;
+    --land:#141C20;
+    --land-line:#28363B;
+  }
+  *{box-sizing:border-box;}
+  [hidden]{display:none !important;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 8% -8%, rgba(0,210,190,0.10), transparent 60%),
+      radial-gradient(ellipse 900px 550px at 96% 4%, rgba(255,128,0,0.09), transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size:16px;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  @media (prefers-reduced-motion: reduce){ *{animation-duration:0.01ms !important; transition-duration:0.01ms !important;} }
+
+  /* ---- full-bleed map, everything else floats on top ---- */
+  #mapFrame{ position:fixed; inset:0; background:#0A0F11; z-index:0; }
+  #globe{ position:absolute; inset:0; width:100%; height:100%; }
+  #globe .sphere{ fill:none; stroke:none; }
+  #globe .graticule{ fill:none; stroke:rgba(234,242,239,0.05); }
+  #globe .land{ fill:var(--land); stroke:var(--land-line); stroke-linejoin:round; }
+  #globe .route-leg{ fill:none; stroke:var(--ink-soft); stroke-linecap:round; }
+  #globe .pt-glow{ opacity:0.35; }
+  #globe .pt-glow.up{ opacity:0.08; }
+  #globe .pt-core{ cursor:pointer; stroke:#07090B; stroke-width:1; }
+  #globe .pt-core.up{ fill:#0A0F11; stroke:var(--upcoming); stroke-width:1.5; }
+  #globe .pt-label{
+    font-family:"IBM Plex Mono", ui-monospace, monospace;
+    font-size:8px; font-weight:600; fill:var(--ink);
+    stroke:#07090B; stroke-width:2px; stroke-linejoin:round; paint-order:stroke fill;
+    pointer-events:none;
+  }
+  #globe .pt-ping{ pointer-events:none; }
+  #globe .leg-label{
+    font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:9px; font-weight:500; letter-spacing:0.02em;
+    fill:var(--ink-soft); stroke:#0A0F11; stroke-width:3px; stroke-linejoin:round; paint-order:stroke fill;
+    pointer-events:none;
+  }
+
+  .panel{
+    position:fixed;
+    background:rgba(9,13,15,0.82);
+    backdrop-filter:blur(10px);
+    border:1px solid var(--panel-border);
+    border-radius:14px;
+    box-shadow:0 20px 50px -20px rgba(0,0,0,0.75);
+    z-index:10;
+  }
+
+  /* ---- bottom dock: title + calendar strip; the map is fitted above it ---- */
+  .dock{ position:fixed; left:20px; right:20px; bottom:20px; z-index:10; display:flex; gap:12px; align-items:stretch; }
+  .dock .panel{ position:relative; }
+  .panel-hero{ flex:none; width:340px; padding:14px 18px; }
+  .eyebrow{
+    font-family:"IBM Plex Mono", ui-monospace, monospace;
+    font-size:11px; letter-spacing:0.18em; text-transform:uppercase;
+    color:var(--late); margin:0 0 8px;
+  }
+  .eyebrow::before{ content:"◆ "; color:var(--early); }
+  h1{
+    font-family:"Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    font-weight:700;
+    font-size:1.5rem;
+    line-height:1.03; letter-spacing:-0.02em; margin:0 0 6px;
+    text-wrap:balance;
+    color:var(--ink);
+  }
+  .dek{ font-size:0.8rem; line-height:1.45; color:var(--ink-soft); margin:0; }
+  .dek strong{color:var(--ink); font-weight:600;}
+
+  details.notes{ margin-top:8px; padding-top:8px; border-top:1px solid var(--line); }
+  details.notes summary{
+    cursor:pointer; list-style:none;
+    font-family:"IBM Plex Mono"; font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase;
+    color:var(--ink-faint);
+  }
+  details.notes summary::-webkit-details-marker{ display:none; }
+  details.notes summary::before{ content:"▸ "; }
+  details.notes[open] summary::before{ content:"▾ "; }
+  details.notes .notes-body{
+    position:absolute; left:0; bottom:calc(100% + 10px); width:min(440px, calc(100vw - 40px));
+    max-height:60vh; overflow-y:auto; padding:14px 16px;
+    background:rgba(9,13,15,0.96); border:1px solid var(--panel-border); border-radius:14px;
+    font-size:11.5px; color:var(--ink-faint);
+  }
+  details.notes .notes-body p{ margin:0 0 8px; }
+  details.notes .notes-body a{ color:var(--ink-soft); }
+  details.notes .notes-body code{ background:rgba(255,255,255,0.06); padding:1px 5px; border-radius:4px; }
+
+  /* ---- calendar strip: header + legend, then a horizontal scroll of rounds ---- */
+  .panel-cal{ flex:1; min-width:0; padding:12px 14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; }
+  .cal-head{ display:flex; align-items:center; justify-content:space-between; gap:8px 20px; flex-wrap:wrap; }
+  .panel-cal .name, .panel-score .name{ font-family:"Space Grotesk"; font-weight:700; font-size:14px; letter-spacing:0.02em; }
+  .panel-cal .sub, .panel-score .sub{ font-family:"IBM Plex Mono"; font-size:10.5px; color:var(--ink-faint); letter-spacing:0.08em; text-transform:uppercase; margin-top:3px; }
+  .legend{ display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; font-size:11px; color:var(--ink-soft); }
+  .leg-row{ display:flex; align-items:center; gap:6px; }
+  .leg-swatch{ width:9px; height:9px; border-radius:50%; flex:none; }
+  .leg-swatch.up{ border:1.5px solid var(--upcoming); }
+  .leg-line{ width:16px; height:2px; border-radius:2px; flex:none; background:repeating-linear-gradient(90deg, var(--ink-soft) 0 4px, transparent 4px 7px); }
+
+  .rank{ display:flex; gap:8px; overflow-x:auto; overflow-y:hidden; padding-bottom:6px; }
+  .rank::-webkit-scrollbar{ height:6px; }
+  .rank::-webkit-scrollbar-thumb{ background:rgba(255,255,255,0.12); border-radius:4px; }
+  .rank-row{ flex:0 0 292px; display:flex; align-items:center; gap:9px; padding:7px 9px 7px 9px; border:1px solid var(--line); border-radius:8px; cursor:pointer; }
+  .rank-row:hover, .rank-row.hl{ background:rgba(255,255,255,0.05); }
+  .rank-num{
+    font-family:"IBM Plex Mono"; font-size:10px; font-weight:600; color:var(--bg);
+    width:19px; height:19px; border-radius:50%; flex:none;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .rank-num.up{ background:transparent; border:1px solid var(--ink-faint); color:var(--ink-soft); }
+  .rank-name{ flex:1; min-width:0; }
+  .rank-name .n{ font-size:12.5px; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rank-name .s{ font-size:10.5px; color:var(--ink-faint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rank-name .s .d{ font-family:"IBM Plex Mono"; color:var(--ink-soft); }
+  .rank-track{ width:60px; height:60px; flex:none; }
+  .rank-track path{ fill:none; stroke:currentColor; stroke-width:3.4; stroke-linejoin:round; stroke-linecap:round; }
+  .rank-track.won{ filter:drop-shadow(0 0 3px currentColor); }
+
+  /* ---- right: constructors scorecard; the map is fitted to its left ---- */
+  .panel-score{ top:20px; right:20px; width:280px; padding:14px 16px 12px; overflow-y:auto; }
+  .tm-head, .tm{ display:grid; grid-template-columns:9px 1fr 34px 40px 44px; column-gap:8px; align-items:center; }
+  .tm-head{ margin-top:12px; font-family:"IBM Plex Mono"; font-size:9.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-faint); }
+  .tm-head span:nth-child(n+3){ text-align:right; }
+  .tm-list{ position:relative; margin-top:4px; }
+  .tm{ position:absolute; left:0; right:0; top:0; height:22px; }
+  .tm-dot{ width:9px; height:9px; border-radius:50%; }
+  .tm-name{ font-size:12.5px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tm.lead .tm-name{ color:var(--ink); }
+  .tm-w, .tm-d{ font-family:"IBM Plex Mono"; font-size:11px; color:var(--ink-faint); text-align:right; }
+  .tm-d{ color:var(--ink-soft); }
+  .tm-p{ font-family:"Space Grotesk"; font-weight:700; font-size:14px; text-align:right; }
+  .tm-track{ position:absolute; left:17px; right:0; bottom:1px; height:3px; border-radius:2px; background:rgba(255,255,255,0.06); overflow:hidden; }
+  .tm-bar{ display:block; height:100%; width:0; border-radius:2px; }
+  .chart-cap{ margin-top:14px; font-family:"IBM Plex Mono"; font-size:9.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-faint); }
+  .chart{ display:block; width:100%; height:auto; margin-top:4px; }
+  .chart .cg{ stroke:var(--line); stroke-width:1; }
+  .chart .ct{ font-family:"IBM Plex Mono"; font-size:9px; fill:var(--ink-faint); }
+  .panel-score h3{
+    margin:14px 0 8px; padding-top:12px; border-top:1px solid var(--line);
+    font-family:"IBM Plex Mono"; font-size:10.5px; letter-spacing:0.14em; text-transform:uppercase; color:var(--ink-faint);
+  }
+  .dw-list{ display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--ink-soft); }
+  .dw{ display:inline-flex; align-items:center; gap:6px; }
+  .dw i{ width:8px; height:8px; border-radius:50%; }
+  .dw b{ font-family:"IBM Plex Mono"; font-weight:600; color:var(--ink); }
+
+  /* ---- race card: playback controls, current race, winner strip ---- */
+  .race-card{ top:20px; left:20px; width:340px; padding:12px 14px; }
+  .rc-bar{ display:flex; gap:8px; align-items:center; }
+  .btn{
+    font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:11px; letter-spacing:0.08em; text-transform:uppercase;
+    padding:8px 12px; border-radius:8px; cursor:pointer;
+    background:transparent; color:var(--ink); border:1px solid var(--panel-border);
+  }
+  .btn:hover{ background:rgba(255,255,255,0.06); }
+  .btn:focus-visible, .cell:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }
+  .btn-main{ background:var(--ink); color:var(--bg); border-color:var(--ink); font-weight:600; }
+  .btn-main:hover{ background:#fff; }
+  /* ---- animated pop-ups: the current race (anchored to its circuit) and who is leading ---- */
+  .pop{
+    position:fixed; z-index:15; pointer-events:none; opacity:0;
+    background:rgba(9,13,15,0.92); backdrop-filter:blur(10px);
+    border:1px solid var(--panel-border); border-radius:12px; padding:12px 14px;
+  }
+  .pop.in{ animation:pop-in 0.45s cubic-bezier(0.2,0.9,0.25,1.12) forwards; }
+  .pop.out{ animation:pop-out 0.2s ease-in forwards; }
+  @keyframes pop-in{ from{ opacity:0; transform:scale(0.8) translateY(8px); } to{ opacity:1; transform:none; } }
+  @keyframes pop-out{ from{ opacity:1; transform:none; } to{ opacity:0; transform:scale(0.92); } }
+
+  .pop-race{ width:324px; }
+  .pop-race.side-r{ transform-origin:0 var(--ay, 40px); }
+  .pop-race.side-l{ transform-origin:100% var(--ay, 40px); }
+  .pop-race::before{ content:""; position:absolute; top:var(--ay, 40px); width:26px; height:1px; background:var(--ink-soft); }
+  .pop-race.side-r::before{ left:-27px; }
+  .pop-race.side-l::before{ right:-27px; }
+  .pr-meta{ display:flex; align-items:center; gap:10px; white-space:nowrap; font-family:"IBM Plex Mono"; font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-faint); }
+  .pr-tag{ color:var(--ink-soft); border:1px solid var(--panel-border); border-radius:4px; padding:1px 6px; }
+  .pr-main{ display:flex; gap:12px; align-items:center; margin-top:6px; }
+  .pr-text{ flex:1; min-width:0; }
+  .pr-gp{ font-family:"Space Grotesk"; font-weight:700; font-size:17px; line-height:1.15; letter-spacing:-0.01em; }
+  .pr-circuit{ font-size:11.5px; color:var(--ink-faint); margin-top:3px; }
+  .pr-win{ display:flex; align-items:center; gap:7px; margin-top:9px; font-size:13px; color:var(--ink-soft); }
+  .pr-win i{ width:9px; height:9px; border-radius:50%; flex:none; }
+  .pr-win b{ color:var(--ink); font-weight:600; }
+  .pr-pts{ margin-top:3px; font-family:"IBM Plex Mono"; font-size:11px; color:var(--ink-faint); }
+  .pr-up{ color:var(--ink-faint); }
+  .pr-track{ width:72px; height:72px; flex:none; }
+  .pr-track path{ fill:none; stroke:currentColor; stroke-width:3.4; stroke-linejoin:round; stroke-linecap:round; }
+
+  /* summary bars: top five constructors, tucked under the race pop-up */
+  .pop-bars{ opacity:1; width:380px; left:max(380px, calc(50% - 190px)); }
+  .pb-head{ display:flex; justify-content:space-between; gap:10px; font-family:"IBM Plex Mono"; font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-faint); white-space:nowrap; }
+  .pb-rows{ position:relative; height:75px; margin-top:7px; }
+  .pb-row{ position:absolute; left:0; right:0; top:0; height:15px; display:grid; grid-template-columns:86px 1fr 34px; align-items:center; gap:8px; font-size:11.5px; line-height:1; color:var(--ink-soft); transition:transform 0.45s cubic-bezier(0.2,0.8,0.2,1), opacity 0.3s ease; }
+  .pb-name{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pb-bar{ height:6px; border-radius:2px; background:rgba(234,242,239,0.07); }
+  .pb-bar i{ display:block; height:100%; width:0; border-radius:2px; }
+  .pb-val{ text-align:right; font-family:"IBM Plex Mono"; font-size:11px; color:var(--ink); }
+
+  .panel-score{ transition:transform 0.5s cubic-bezier(0.2,0.8,0.2,1), opacity 0.4s ease; }
+  .panel-score.away{ transform:translateX(calc(100% + 40px)); opacity:0; pointer-events:none; }
+
+  .rc-strip{ display:flex; gap:2px; margin-top:12px; }
+  .cell{ flex:1; height:14px; padding:0; border:0; border-radius:2px; background:rgba(255,255,255,0.09); cursor:pointer; }
+  .cell.sel{ outline:1.5px solid var(--ink); outline-offset:1px; }
+
+  .tooltip{
+    position:fixed; pointer-events:none; z-index:20;
+    background:rgba(9,13,15,0.95); border:1px solid var(--panel-border); border-radius:10px;
+    padding:10px 12px; font-size:12px; color:var(--ink-soft);
+    box-shadow:0 14px 30px -16px rgba(0,0,0,0.8);
+    opacity:0; transform:translate(-50%,calc(-100% - 14px)); transition:opacity 120ms ease;
+    white-space:nowrap;
+  }
+  .tooltip.show{ opacity:1; }
+  .tooltip b{ color:var(--ink); font-family:"Space Grotesk"; font-size:13.5px; }
+  .tooltip .tt-round{ font-family:"IBM Plex Mono"; font-size:10px; letter-spacing:0.06em; color:var(--late); text-transform:uppercase; margin-bottom:2px; }
+  .tooltip .tt-sub{ font-size:11px; color:var(--ink-faint); margin-top:2px; }
+  .tooltip .tt-win{ display:flex; align-items:center; gap:6px; margin-top:7px; padding-top:7px; border-top:1px solid var(--line); font-size:12px; color:var(--ink); }
+  .tooltip .tt-win i{ width:8px; height:8px; border-radius:50%; flex:none; }
+  .tooltip .tt-win.up{ color:var(--ink-faint); }
+
+  .rc-title{ display:none; font-family:"Space Grotesk"; font-weight:700; font-size:16px; letter-spacing:-0.01em; margin-bottom:10px; }
+
+  /* phones: no bottom dock, standings become a bottom sheet opened by the Standings button */
+  @media (max-width:720px), (max-height:520px){
+    .dock{ display:none; }
+    .rc-title{ display:block; }
+    .btn{ padding:8px 10px; font-size:10.5px; letter-spacing:0.04em; }
+    .cell{ height:22px; }
+    #globe .leg-label{ display:none; }
+    .panel-score{ top:auto; bottom:10px; left:10px; right:10px; width:auto; }
+    .panel-score.away{ transform:translateY(calc(100% + 30px)); }
+  }
+  @media (max-width:720px){
+    .race-card{ top:10px; left:10px; right:10px; width:auto; }
+    .pop-bars{ left:10px; right:10px; width:auto; }
+    .pop-race.stack{ transform-origin:50% 0; }
+    .pop-race.stack::before{ display:none; }
+  }
+</style>
+
+<div id="mapFrame">
+  <svg id="globe" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+
+<div class="dock">
+<div class="panel panel-hero">
+  <p class="eyebrow">Formula 1 · 2026</p>
+  <h1>The 2026 World Tour</h1>
+  <p class="dek">23 rounds, Melbourne (<strong>Mar&nbsp;8</strong>) to Abu&nbsp;Dhabi (<strong>Dec&nbsp;6</strong>). Each circuit is colored by the team that won there.</p>
+  <details class="notes">
+    <summary>Sources &amp; methodology</summary>
+    <div class="notes-body">
+      <p>Covers all 23 rounds, through the Abu Dhabi Grand Prix on Dec 6, 2026. Constructor points are the cumulative standings after each round, sprint points included, from the Jolpica F1 API (Ergast-compatible); the final totals match the teams' table on Formula1.com. Circuit locations are the venues' real coordinates (track/paddock center); the Madrid street circuit (IFEMA "Madring") is newly built for 2026 and shown at its announced site.</p>
+      <p>The calendar has changed since it was announced: the Bahrain and Saudi Arabian Grands Prix were cancelled after the outbreak of the Iran war, and the Bahrain Grand Prix was reinstated at Sepang, Malaysia (Oct 4) under its original name. The map shows the 23 rounds now scheduled; the two Middle East venues are not drawn. The Spanish GP moved to Madrid (Round 14), while Barcelona-Catalunya is its own round (Round 7).</p>
+      <p>Track outlines in the calendar are circuit centerlines from the bacinger/f1-circuits GeoJSON dataset, simplified and scaled to fit each card (not drawn to a common scale); the Madrid outline is the announced Madring layout.</p>
+      <p>The dashed route is a great-circle path between consecutive rounds, the shortest path over the globe and not the actual freight routing. Coastlines are Natural Earth 1:50m via the world-atlas TopoJSON build, rendered client-side with D3 <code>geoNaturalEarth1</code> — no map API or access token involved.</p>
+      <p>Sources: <a href="https://www.formula1.com/en/results/2026/races" target="_blank" rel="noopener">Formula1.com race results</a> · <a href="https://api.jolpi.ca/ergast/f1/2026/20/constructorstandings/" target="_blank" rel="noopener">Jolpica F1 API (constructor standings by round)</a> · <a href="https://www.formula1.com/en/latest/article/formula-1-and-fia-confirm-malaysia-will-join-2026-calendar-as-host-venue-for-bahrain-grand-prix.6lL7vjFEM2VVynRHvg1TCf" target="_blank" rel="noopener">Formula1.com, Malaysia joins calendar</a> · <a href="https://github.com/topojson/world-atlas" target="_blank" rel="noopener">world-atlas (Natural Earth)</a> · <a href="https://github.com/bacinger/f1-circuits" target="_blank" rel="noopener">bacinger/f1-circuits (track outlines)</a></p>
+    </div>
+  </details>
+</div>
+
+<div class="panel panel-cal">
+  <div class="cal-head">
+    <div>
+      <div class="name">2026 SEASON CALENDAR</div>
+      <div class="sub" id="calSub"></div>
+    </div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <div class="rank" id="rankList"></div>
+</div>
+</div>
+
+<div class="panel race-card" id="raceCard">
+  <div class="rc-title">The 2026 World Tour</div>
+  <div class="rc-bar">
+    <button type="button" class="btn btn-main" id="playBtn">Play season</button>
+    <button type="button" class="btn" id="worldBtn" hidden>World view</button>
+    <button type="button" class="btn" id="stBtn" aria-pressed="false">Standings</button>
+  </div>
+  <div class="rc-strip" id="rcStrip" role="group" aria-label="Rounds, colored by the winning team"></div>
+</div>
+
+<div class="panel panel-score away" id="scorecard"></div>
+
+<div class="pop pop-race" id="popRace" hidden>
+  <div class="pr-meta"><span id="prRound"></span><span class="pr-tag" id="prTag" hidden>Sprint weekend</span></div>
+  <div class="pr-main">
+    <div class="pr-text">
+      <div class="pr-gp" id="prGp"></div>
+      <div class="pr-circuit" id="prCircuit"></div>
+      <div class="pr-win" id="prWin"></div>
+      <div class="pr-pts" id="prPts"></div>
+    </div>
+    <svg class="pr-track" id="prTrack" viewBox="0 0 100 100" aria-hidden="true"><path d=""/></svg>
+  </div>
+</div>
+
+<div class="pop pop-bars" id="popBars">
+  <div class="pb-head"><span>Constructors points</span><span>Top 5</span></div>
+  <div class="pb-rows" id="pbRows"></div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var TEAMS = {
+    mercedes:    {name:"Mercedes",     color:"#00D2BE"},
+    ferrari:     {name:"Ferrari",      color:"#E8002D"},
+    mclaren:     {name:"McLaren",      color:"#FF8000"},
+    redbull:     {name:"Red Bull",     color:"#3671C6"},
+    racingbulls: {name:"Racing Bulls", color:"#6692FF"},
+    alpine:      {name:"Alpine"},
+    haas:        {name:"Haas"},
+    audi:        {name:"Audi"},
+    williams:    {name:"Williams"},
+    aston:       {name:"Aston Martin"},
+    cadillac:    {name:"Cadillac"}
+  };
+  var UPCOMING = "#7E918C";
+  var NEUTRAL = "#6E807B";
+  function teamColor(id){ return TEAMS[id].color || NEUTRAL; }
+
+  /* cumulative constructors' points after each of the first 20 rounds, sprints included (Jolpica F1 API) */
+  var NR = 23;
+  var PTS = {
+    mercedes:[43,98,135,180,219,244,262,302,333,358,379,425,468,503,538,556,578,607,630,652,666,709,736],
+    ferrari:[27,67,90,110,147,165,190,204,255,285,307,338,346,358,378,405,444,474,504,510,517,531,545],
+    redbull:[8,12,16,30,57,72,92,118,131,154,180,189,204,230,263,298,332,355,382,415,440,456,485],
+    mclaren:[10,18,46,94,106,118,143,161,181,197,222,265,287,306,306,316,339,355,365,398,431,456,484],
+    racingbulls:[4,12,14,14,21,39,45,48,63,65,70,70,75,77,83,90,100,102,108,114,114,116,116],
+    alpine:[1,10,16,23,35,41,48,48,51,52,52,54,62,68,68,68,68,69,69,69,87,87,89],
+    haas:[6,17,18,18,19,21,21,21,21,21,21,21,21,21,27,27,30,30,31,31,31,31,32],
+    audi:[2,2,2,2,2,2,2,2,6,10,12,16,16,17,17,17,23,23,27,28,28,29,29],
+    williams:[0,2,2,5,7,11,11,11,11,11,11,11,11,11,12,12,12,12,12,12,16,16,16],
+    aston:[0,0,0,0,0,1,1,1,1,1,1,3,3,3,3,7,7,7,7,7,7,7,7],
+    cadillac:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+  };
+
+  /* circuit centerlines by round, normalized to a 100x100 box (bacinger/f1-circuits, simplified) */
+  var TRACKS = {"1":"M42.5 71.0L31.1 59.5L32.0 55.4L31.5 52.4L20.2 39.9L14.1 29.7L14.9 28.5L20.8 27.0L20.8 16.5L21.6 15.5L28.3 10.8L39.1 6.0L43.5 8.7L47.7 9.1L50.2 10.2L53.3 13.1L54.6 16.0L56.3 24.7L56.2 26.5L52.8 32.5L51.1 42.5L51.7 48.1L53.4 52.1L56.5 56.2L61.8 60.8L63.9 61.7L68.8 61.7L70.2 62.3L78.5 69.2L81.6 74.0L85.9 89.3L85.6 89.8L74.6 94.0L72.0 92.8L66.8 83.8L65.8 83.9L62.0 87.9L59.2 87.9L42.5 71.0Z","2":"M29.3 80.5L22.7 82.2L20.1 82.3L16.7 80.7L15.2 79.1L14.3 77.1L14.3 74.8L14.8 72.9L16.0 71.4L19.1 70.7L20.8 71.7L21.1 73.1L20.3 76.6L21.3 78.1L22.4 78.5L24.4 77.8L25.3 76.3L25.9 74.2L25.8 71.8L23.4 68.2L12.0 55.2L10.7 52.6L6.0 38.3L7.1 37.5L8.3 37.7L10.7 39.5L14.7 44.2L21.2 55.4L23.3 57.7L26.1 58.9L29.2 59.2L33.6 57.5L36.1 55.1L39.8 47.5L43.2 45.5L45.8 45.5L47.8 46.5L49.1 47.8L52.8 54.4L55.4 54.2L58.3 50.2L58.5 48.0L41.6 19.9L40.2 19.9L38.1 22.2L36.6 22.9L34.8 22.0L32.9 19.0L33.0 15.4L34.4 13.1L36.6 11.8L40.4 11.5L44.4 13.0L47.4 16.5L93.6 86.5L94.0 88.1L92.6 88.5L88.7 86.1L76.4 69.7L29.3 80.5Z","3":"M81.1 51.6L93.5 66.7L94.0 69.1L93.2 72.0L91.9 73.3L90.4 73.5L88.9 72.6L83.7 65.2L80.2 64.8L78.6 64.0L76.0 57.9L74.5 57.0L70.3 56.6L68.8 55.7L67.8 52.6L69.3 47.5L68.4 45.6L66.6 44.4L62.4 43.0L59.4 43.3L55.3 45.6L50.0 52.0L42.9 52.6L41.3 47.7L39.9 39.3L40.0 37.3L41.7 33.2L41.1 32.4L40.0 32.6L36.3 38.5L34.3 40.4L32.3 41.2L27.6 41.4L21.4 39.4L18.5 37.2L16.1 34.0L13.8 28.2L12.9 27.0L11.3 26.5L8.3 26.9L6.2 28.6L6.1 30.2L7.1 32.1L15.8 38.7L21.5 41.4L43.3 49.0L45.9 48.6L50.0 46.6L59.1 38.8L61.2 40.1L64.6 38.0L67.9 38.2L72.4 41.0L81.1 51.6Z","4":"M49.4 42.3L61.7 50.3L61.2 51.5L57.9 54.3L57.6 59.5L57.0 60.8L54.7 62.7L50.3 64.0L45.8 63.7L30.0 54.5L27.1 54.4L22.6 57.1L21.1 57.3L18.3 56.5L15.7 54.1L12.9 53.1L9.6 53.9L7.3 55.4L6.0 58.4L6.3 60.6L7.8 61.7L12.0 61.4L21.4 63.3L37.3 62.8L49.4 66.8L56.8 67.5L60.7 66.9L77.1 60.8L85.2 56.7L88.9 53.9L88.2 52.6L85.7 51.0L85.1 48.8L86.2 46.6L91.1 46.2L92.6 45.0L94.0 42.5L92.6 41.2L93.7 36.7L93.1 35.7L17.6 32.5L16.7 32.8L16.8 34.4L21.5 37.7L24.4 38.0L32.0 35.0L37.2 35.2L49.4 42.3Z","5":"M59.7 69.7L62.0 81.2L61.5 90.2L64.3 92.3L64.0 93.4L62.9 94.0L59.1 93.2L54.9 91.1L50.1 86.8L49.7 85.9L49.9 83.0L46.4 78.8L43.9 76.8L42.7 74.7L42.1 65.2L41.0 64.7L38.7 64.8L37.3 63.5L36.7 62.1L35.7 53.4L36.0 46.1L38.3 35.5L39.0 34.6L41.1 34.0L42.0 32.8L44.2 24.8L45.2 15.4L43.8 7.2L44.1 6.1L45.3 6.4L45.8 11.0L52.5 27.5L58.9 58.3L57.7 60.4L59.7 69.7Z","6":"M60.2 23.2L60.2 21.5L61.3 19.6L71.2 6.2L72.0 6.0L73.6 6.8L74.3 10.2L77.7 15.2L78.8 14.0L75.8 10.4L75.8 8.2L81.1 6.3L83.0 6.6L83.0 13.6L81.1 23.7L78.2 29.7L73.1 35.7L61.1 42.0L57.7 43.2L47.8 45.2L47.2 47.1L46.5 47.3L45.5 47.5L43.7 46.8L24.3 49.6L22.9 51.8L21.3 56.3L21.1 62.7L24.1 66.1L25.9 76.3L25.5 77.3L24.1 78.1L24.1 79.7L25.6 83.9L27.7 87.2L29.4 88.9L32.6 90.5L33.3 92.0L32.5 93.0L28.3 94.0L26.4 93.9L25.5 93.1L25.1 90.8L21.6 85.8L18.1 73.8L16.8 60.1L17.2 55.3L18.5 50.4L18.4 48.4L20.8 47.3L29.0 46.3L38.2 43.6L43.4 43.0L51.7 39.3L61.0 37.4L64.0 34.9L64.8 33.7L65.1 31.0L63.7 26.9L60.7 24.2L60.2 23.2Z","7":"M70.7 45.3L43.4 88.9L42.2 90.0L40.1 90.3L36.4 88.4L34.5 88.1L32.5 88.8L27.1 92.8L23.6 94.0L19.8 93.5L16.8 91.5L15.5 89.7L14.3 86.7L14.1 83.0L14.9 79.2L16.2 75.9L26.8 59.4L29.0 58.6L31.6 59.4L33.9 62.4L34.2 65.2L33.9 67.5L32.5 70.4L25.7 81.0L25.7 83.1L26.9 84.4L28.9 84.6L40.9 78.9L44.7 75.3L49.2 68.0L48.7 65.4L45.0 62.7L43.6 60.8L38.2 47.9L38.1 44.6L39.3 42.0L41.1 40.2L75.2 22.4L75.6 21.0L75.0 19.5L73.6 18.4L70.4 17.5L67.5 17.8L61.3 21.7L59.0 21.6L57.1 20.4L56.2 18.6L56.3 15.8L57.6 14.1L66.1 7.1L67.9 6.2L70.3 6.0L72.3 6.6L82.9 13.4L85.4 16.2L85.9 18.3L85.7 21.1L70.7 45.3Z","8":"M64.7 72.0L42.5 77.8L29.9 59.2L19.1 38.2L16.0 34.4L6.3 24.7L6.0 23.4L11.6 22.4L19.4 22.3L47.0 26.7L61.2 27.7L62.1 29.2L61.7 30.9L59.4 34.0L55.4 36.8L50.0 38.1L35.9 36.1L33.2 36.8L31.2 38.5L30.3 41.0L30.8 44.4L36.2 53.9L38.5 55.8L41.8 56.0L43.5 55.3L49.0 49.9L54.8 47.7L85.6 47.0L87.0 47.1L89.5 48.4L91.1 51.0L93.8 60.3L93.5 62.2L87.2 65.7L64.7 72.0Z","9":"M55.0 6.8L66.3 6.1L68.4 7.1L70.1 9.6L72.5 20.1L73.2 32.5L75.5 37.3L73.5 45.2L73.7 46.4L75.9 49.7L76.3 51.9L75.1 54.2L69.9 57.8L55.0 85.0L51.2 91.0L49.3 93.2L46.2 93.9L43.4 92.6L40.3 86.9L31.8 77.0L30.9 76.7L28.3 78.5L26.7 77.7L24.5 74.6L23.7 71.4L24.8 69.1L38.9 50.9L40.3 49.6L42.4 49.4L49.5 50.2L52.1 49.7L60.6 43.2L62.2 42.6L63.3 43.5L65.0 48.5L66.1 48.9L67.2 48.1L68.7 43.7L68.6 39.5L44.3 17.2L41.7 16.1L39.4 16.8L38.6 18.1L37.9 22.8L36.4 23.9L34.4 23.8L32.9 22.0L33.0 20.4L36.6 13.0L41.0 9.0L43.6 8.0L55.0 6.8Z","10":"M39.2 15.3L34.4 6.9L35.0 6.0L41.0 8.8L46.5 12.8L55.3 23.1L59.0 25.9L59.9 27.7L60.7 31.6L68.2 44.4L77.1 76.0L74.6 79.5L75.6 84.2L74.9 86.2L63.5 94.0L61.6 93.4L61.1 92.2L61.2 91.0L66.6 87.2L67.3 86.3L67.4 85.0L64.9 77.3L62.8 65.9L61.5 64.0L60.0 63.2L55.4 63.0L52.8 64.2L50.7 67.0L45.4 79.8L44.1 80.9L42.6 81.1L39.5 79.7L37.1 79.9L31.0 88.5L29.9 88.9L28.6 88.5L24.2 85.3L23.1 83.5L23.0 81.1L24.2 77.8L26.2 74.5L32.1 68.9L40.3 64.5L43.2 62.3L45.5 58.7L48.3 52.4L48.4 49.4L44.9 40.3L43.9 34.6L43.6 28.5L45.8 28.1L46.2 27.4L39.2 15.3Z","11":"M30.5 72.3L11.7 57.4L11.2 55.3L11.9 54.4L13.2 54.0L17.8 54.1L22.0 55.1L27.0 57.7L38.8 67.0L41.3 67.7L43.3 66.7L44.4 65.0L44.5 63.5L40.6 56.3L40.4 53.7L51.4 31.1L56.3 23.9L53.1 11.1L53.4 8.6L54.4 7.1L56.0 6.2L57.8 6.0L59.9 6.8L64.4 10.0L72.1 18.2L72.4 19.9L71.2 21.2L71.0 22.3L74.3 33.1L75.7 34.1L82.4 35.4L84.0 37.0L84.4 39.2L83.1 50.7L83.7 52.5L88.3 59.8L88.8 61.7L88.6 63.9L70.0 85.2L68.4 85.0L63.2 79.2L58.8 75.4L56.7 74.7L55.2 75.2L54.0 77.0L54.4 79.3L63.3 86.8L64.0 88.4L64.0 90.5L63.3 92.1L60.7 93.8L58.3 93.8L56.3 92.7L30.5 72.3Z","12":"M16.7 46.8L30.4 14.2L31.2 13.2L33.6 12.5L34.8 12.7L36.6 14.4L37.1 16.9L31.8 30.6L31.3 39.1L29.0 41.3L21.6 44.7L21.3 47.2L22.6 49.2L25.4 49.6L33.8 46.9L41.0 46.1L55.1 48.4L59.8 47.3L69.0 42.2L71.2 41.5L76.4 41.2L85.9 41.8L90.1 43.4L93.4 47.4L94.0 51.0L93.3 54.6L86.2 65.2L82.5 73.1L78.6 74.0L74.1 73.5L68.9 71.3L66.2 69.4L64.5 67.6L64.2 66.4L65.5 63.8L67.0 62.8L76.4 60.5L81.5 58.0L82.3 54.8L81.7 53.2L80.2 51.7L78.8 51.2L71.8 50.4L64.7 50.4L57.2 51.3L42.6 55.7L33.8 60.0L32.9 59.9L31.2 57.0L30.0 56.3L28.4 56.2L26.9 56.9L25.7 59.2L29.5 81.5L29.2 84.2L28.0 86.1L26.6 87.0L17.2 87.4L13.2 86.5L9.3 84.0L6.9 80.4L6.0 76.3L6.8 70.8L16.7 46.8Z","13":"M26.2 61.9L28.3 37.2L30.1 36.2L28.9 30.9L29.3 23.7L30.3 20.3L32.1 17.5L34.9 15.0L40.1 12.9L58.1 11.4L59.1 9.7L70.6 6.1L72.4 6.1L73.6 6.8L74.6 8.7L75.2 19.3L60.9 27.6L40.9 45.3L40.8 49.0L38.1 53.0L34.0 91.4L33.2 92.9L30.9 94.0L28.3 93.3L26.2 91.1L24.9 87.9L24.5 77.2L26.2 61.9Z","14":"M57.3 89.2L48.2 90.8L47.7 91.1L47.3 93.5L44.2 94.0L40.8 93.1L39.5 91.9L28.8 74.9L27.0 71.0L25.9 67.1L25.7 61.6L26.0 59.0L28.1 54.2L27.2 53.5L27.8 51.9L27.1 48.5L25.1 44.9L23.8 40.1L22.7 38.0L24.7 35.5L24.7 34.7L22.9 31.0L22.7 25.0L22.8 23.0L26.2 19.9L26.8 18.8L26.6 16.6L24.6 10.9L25.3 8.1L27.7 6.2L30.9 6.1L34.2 8.3L35.1 9.9L35.3 13.5L34.6 15.3L25.5 28.4L25.7 29.3L30.3 32.8L32.3 35.1L32.8 42.5L34.2 45.0L35.1 46.0L37.8 47.2L44.4 47.2L47.2 45.9L52.8 54.7L54.8 55.6L60.5 55.1L62.4 55.7L64.3 58.1L66.9 72.3L69.5 71.4L74.1 70.8L74.5 71.3L77.2 83.5L77.3 84.8L76.6 85.7L57.3 89.2Z","15":"M87.0 34.3L93.4 31.6L94.0 30.5L88.5 18.1L87.9 17.8L74.2 23.2L55.0 31.9L54.4 33.3L57.4 41.5L45.2 48.4L45.6 51.0L33.0 61.1L31.8 60.5L29.5 53.7L25.3 52.5L23.9 50.0L19.7 51.2L9.2 57.0L8.0 59.0L6.0 66.4L6.8 75.9L15.3 80.6L18.7 82.0L20.2 82.0L21.1 81.2L24.7 74.9L32.1 67.9L33.0 63.0L33.8 61.5L44.2 53.3L48.5 50.9L87.0 34.3Z","16":"M31.8 52.9L9.0 54.8L7.0 54.3L6.4 53.6L6.0 51.6L7.3 49.7L8.5 49.3L12.5 50.5L13.3 50.4L14.3 48.8L10.3 41.3L10.0 38.0L11.2 31.5L13.3 28.1L16.8 25.4L29.1 21.3L46.6 14.0L48.2 14.5L52.0 32.7L54.0 36.0L57.5 38.4L60.9 38.9L62.8 38.6L66.2 36.8L70.2 33.1L72.4 32.4L75.9 32.5L78.6 34.1L93.9 51.6L94.0 52.4L91.0 59.2L90.3 59.8L62.3 62.4L55.1 63.5L54.4 64.1L54.2 65.0L54.8 66.0L59.9 68.9L61.0 70.0L62.2 73.4L61.4 80.0L58.3 85.3L56.3 86.0L54.4 85.3L38.4 72.1L37.3 71.7L34.2 72.0L26.8 75.5L23.4 75.7L18.3 74.3L15.1 70.9L14.4 68.0L15.2 66.8L16.8 66.1L80.3 54.5L81.8 52.1L81.5 50.9L80.4 49.7L78.5 49.4L31.8 52.9Z","17":"M92.1 43.2L94.0 58.3L90.4 64.0L73.6 62.5L72.4 61.5L71.7 58.1L45.5 56.7L41.9 56.1L40.3 55.3L31.0 47.2L29.6 47.2L28.6 48.0L27.4 51.4L22.3 77.5L21.5 78.4L20.3 78.5L18.1 75.3L12.1 69.8L11.6 68.0L12.0 65.3L8.9 64.0L6.2 61.4L6.0 59.4L17.6 38.6L18.9 37.5L20.1 37.2L22.6 38.9L28.2 44.8L29.1 45.0L34.7 34.8L35.8 33.8L53.2 43.7L55.8 44.7L80.0 46.4L82.0 45.7L83.5 43.9L83.5 40.4L82.8 37.1L79.8 28.5L80.1 23.6L81.5 21.5L82.7 21.6L84.1 23.3L86.1 24.6L88.8 24.7L90.0 25.6L92.1 43.2Z","18":"M23.7 66.0L31.6 72.3L36.6 75.2L37.1 74.3L34.5 66.3L34.9 63.5L36.2 61.5L44.2 56.4L47.0 51.8L50.4 49.9L51.7 45.5L53.3 43.5L55.4 42.3L57.1 42.2L63.2 44.6L65.6 43.1L67.7 40.6L69.2 39.8L71.1 40.3L73.0 42.4L82.1 40.4L93.3 27.0L93.9 25.2L92.9 24.8L77.6 29.4L62.8 32.7L37.8 36.0L37.6 36.6L41.8 42.1L43.2 45.2L42.3 45.8L39.2 45.7L37.2 42.3L35.3 40.4L32.6 40.2L32.4 41.1L36.9 49.0L36.9 50.3L35.5 53.8L31.7 55.7L28.8 55.7L25.6 54.1L19.9 46.3L18.7 45.8L6.9 50.6L6.0 51.7L6.6 52.5L23.7 66.0Z","19":"M22.1 19.5L71.3 25.9L87.5 28.3L91.7 29.4L91.4 34.6L94.0 36.5L93.1 41.6L91.4 45.7L83.9 58.3L74.5 73.3L74.5 74.3L77.7 76.6L77.5 77.3L72.1 81.5L71.2 81.8L69.9 81.1L72.0 61.7L71.4 60.7L66.7 57.3L64.3 53.0L62.5 52.0L53.4 50.5L52.6 49.7L50.4 44.7L41.3 39.9L18.0 36.2L16.4 25.5L15.4 25.3L13.2 27.4L6.3 25.8L6.2 23.9L7.4 21.5L8.3 20.2L10.8 18.6L13.3 18.2L22.1 19.5Z","20":"M27.6 69.2L33.0 90.2L35.4 93.6L38.0 93.8L42.2 90.0L43.7 89.7L50.5 92.7L56.1 92.4L60.7 89.8L63.6 85.8L66.6 76.6L77.6 33.8L77.7 31.9L76.9 30.4L74.9 29.3L66.7 27.8L62.9 28.5L60.6 29.9L56.9 33.8L41.8 54.5L39.1 56.3L34.5 56.2L30.2 53.9L28.8 50.9L27.4 43.7L27.3 40.9L28.6 39.1L30.4 39.0L33.7 41.2L35.6 41.6L38.2 40.3L39.1 38.5L39.0 36.7L37.8 34.8L32.2 28.5L30.6 21.7L31.4 19.6L33.6 19.7L41.1 27.5L44.7 28.4L48.6 27.8L52.0 25.0L60.0 12.3L59.7 9.9L57.7 8.7L49.7 6.0L41.9 7.4L33.6 11.2L30.3 13.9L28.6 16.1L25.5 26.7L22.5 40.2L22.2 44.0L22.6 48.4L27.6 69.2Z","21":"M72.0 84.1L75.3 80.1L75.5 79.4L74.6 78.3L72.8 77.8L71.1 78.0L67.1 81.1L65.0 81.4L62.3 80.0L60.7 77.1L60.3 38.5L61.0 37.6L71.4 37.8L72.6 37.5L74.6 35.7L76.0 33.0L76.4 30.5L76.3 29.8L74.4 29.1L73.9 27.8L75.7 23.8L75.5 22.9L72.9 22.1L60.3 21.8L55.6 21.1L54.1 20.3L52.4 18.6L48.7 10.4L47.3 8.9L44.3 7.3L38.8 6.1L28.3 26.4L25.4 37.1L24.4 47.3L23.6 90.8L25.7 91.5L28.2 93.5L29.9 93.9L57.2 93.9L63.4 92.9L64.8 92.1L72.0 84.1Z","22":"M25.8 59.3L13.0 35.8L12.9 33.3L14.1 31.6L16.5 30.8L17.7 31.0L26.9 36.6L30.2 36.5L31.9 34.4L31.9 25.2L32.8 22.3L46.5 7.0L49.5 6.0L51.4 6.8L55.3 10.5L55.9 13.3L55.1 15.1L46.5 24.4L46.1 25.9L46.8 27.0L48.8 27.3L64.5 21.0L67.7 21.5L69.1 24.3L68.2 27.0L65.3 29.9L63.3 33.0L60.7 40.1L59.1 41.1L50.6 43.1L49.3 44.1L49.0 46.9L54.0 51.6L56.5 53.0L61.7 54.5L64.2 54.7L80.8 53.3L83.1 54.7L84.1 56.0L87.0 61.5L87.3 63.3L86.5 65.3L82.0 72.7L80.5 73.6L78.5 73.8L63.9 70.9L61.0 71.8L50.2 92.3L48.5 93.8L47.2 94.0L45.2 93.5L44.2 92.6L25.8 59.3Z","23":"M49.5 55.3L61.7 53.6L62.9 52.9L63.3 51.5L60.3 40.9L53.4 37.7L51.1 34.4L50.9 32.4L52.4 26.6L52.7 22.4L50.8 7.6L50.4 6.7L48.9 6.0L48.1 6.2L47.3 7.4L29.4 63.7L32.5 63.7L34.9 70.9L36.9 74.1L40.5 77.6L52.2 86.8L55.9 89.1L66.6 94.0L69.3 93.3L70.7 90.5L70.1 88.2L68.4 86.5L56.2 85.1L50.2 81.2L48.8 74.8L54.5 73.1L54.8 68.3L54.2 67.3L51.5 66.8L41.8 68.2L39.4 67.8L38.6 67.0L34.9 60.5L34.7 58.4L35.1 57.5L49.5 55.3Z"};
+
+  /* ---------------- 2026 calendar (round order, lon/lat); w = [winner, team] once run ---------------- */
+  var CIRCUITS = [
+    {round:1,  gp:"Australian Grand Prix",         circuit:"Albert Park Circuit",              city:"Melbourne",     country:"Australia",      date:"2026-03-08", lon:144.9680, lat:-37.8497, w:["George Russell","mercedes"]},
+    {round:2,  gp:"Chinese Grand Prix",            circuit:"Shanghai International Circuit",   city:"Shanghai",      country:"China",           date:"2026-03-15", lon:121.2200, lat:31.3389,  w:["Kimi Antonelli","mercedes"]},
+    {round:3,  gp:"Japanese Grand Prix",           circuit:"Suzuka International Racing Course",city:"Suzuka",       country:"Japan",           date:"2026-03-29", lon:136.5410, lat:34.8431,  w:["Kimi Antonelli","mercedes"]},
+    {round:4,  gp:"Miami Grand Prix",              circuit:"Miami International Autodrome",     city:"Miami",         country:"United States",   date:"2026-05-03", lon:-80.2389, lat:25.9581,  w:["Kimi Antonelli","mercedes"]},
+    {round:5,  gp:"Canadian Grand Prix",           circuit:"Circuit Gilles Villeneuve",         city:"Montreal",      country:"Canada",          date:"2026-05-24", lon:-73.5228, lat:45.5000,  w:["Kimi Antonelli","mercedes"]},
+    {round:6,  gp:"Monaco Grand Prix",             circuit:"Circuit de Monaco",                 city:"Monte Carlo",   country:"Monaco",          date:"2026-06-07", lon:7.4206,   lat:43.7347,  w:["Kimi Antonelli","mercedes"]},
+    {round:7,  gp:"Barcelona-Catalunya Grand Prix",circuit:"Circuit de Barcelona-Catalunya",    city:"Barcelona",     country:"Spain",           date:"2026-06-14", lon:2.2611,   lat:41.5700,  w:["Lewis Hamilton","ferrari"]},
+    {round:8,  gp:"Austrian Grand Prix",           circuit:"Red Bull Ring",                     city:"Spielberg",     country:"Austria",         date:"2026-06-28", lon:14.7647,  lat:47.2197,  w:["George Russell","mercedes"]},
+    {round:9,  gp:"British Grand Prix",            circuit:"Silverstone Circuit",               city:"Silverstone",   country:"United Kingdom",  date:"2026-07-05", lon:-1.0169,  lat:52.0786,  w:["Charles Leclerc","ferrari"]},
+    {round:10, gp:"Belgian Grand Prix",            circuit:"Circuit de Spa-Francorchamps",      city:"Spa",            country:"Belgium",         date:"2026-07-19", lon:5.9714,   lat:50.4372,  w:["Kimi Antonelli","mercedes"]},
+    {round:11, gp:"Hungarian Grand Prix",          circuit:"Hungaroring",                       city:"Budapest",      country:"Hungary",         date:"2026-07-26", lon:19.2486,  lat:47.5789,  w:["Lando Norris","mclaren"]},
+    {round:12, gp:"Dutch Grand Prix",              circuit:"Circuit Zandvoort",                 city:"Zandvoort",     country:"Netherlands",     date:"2026-08-23", lon:4.5409,   lat:52.3888,  w:["Lando Norris","mclaren"]},
+    {round:13, gp:"Italian Grand Prix",            circuit:"Autodromo Nazionale di Monza",      city:"Monza",         country:"Italy",           date:"2026-09-06", lon:9.2811,   lat:45.6156,  w:["Kimi Antonelli","mercedes"]},
+    {round:14, gp:"Spanish Grand Prix",            circuit:"Madrid Street Circuit",              city:"Madrid",        country:"Spain",           date:"2026-09-13", lon:-3.6177,  lat:40.4650,  w:["Kimi Antonelli","mercedes"]},
+    {round:15, gp:"Azerbaijan Grand Prix",         circuit:"Baku City Circuit",                  city:"Baku",          country:"Azerbaijan",      date:"2026-09-26", lon:49.8532,  lat:40.3725,  w:["George Russell","mercedes"]},
+    {round:16, gp:"Bahrain Grand Prix (Malaysia)", circuit:"Sepang International Circuit",       city:"Sepang",        country:"Malaysia",        date:"2026-10-04", lon:101.7381, lat:2.7608,  w:["Max Verstappen","redbull"]},
+    {round:17, gp:"Singapore Grand Prix",          circuit:"Marina Bay Street Circuit",          city:"Singapore",     country:"Singapore",       date:"2026-10-11", lon:103.8640, lat:1.2914,  w:["Max Verstappen","redbull"]},
+    {round:18, gp:"United States Grand Prix",      circuit:"Circuit of the Americas",            city:"Austin",        country:"United States",   date:"2026-10-25", lon:-97.6411, lat:30.1328,  w:["Kimi Antonelli","mercedes"]},
+    {round:19, gp:"Mexican Grand Prix",            circuit:"Autódromo Hermanos Rodríguez",       city:"Mexico City",   country:"Mexico",          date:"2026-11-01", lon:-99.0907, lat:19.4042,  w:["Max Verstappen","redbull"]},
+    {round:20, gp:"São Paulo Grand Prix",          circuit:"Autódromo José Carlos Pace",         city:"São Paulo",     country:"Brazil",          date:"2026-11-08", lon:-46.6997, lat:-23.7036,  w:["Lando Norris","mclaren"]},
+    {round:21, gp:"Las Vegas Grand Prix",          circuit:"Las Vegas Street Circuit",           city:"Las Vegas",     country:"United States",   date:"2026-11-21", lon:-115.1728,lat:36.1147,  w:["Max Verstappen","redbull"]},
+    {round:22, gp:"Qatar Grand Prix",              circuit:"Lusail International Circuit",       city:"Lusail",        country:"Qatar",           date:"2026-11-29", lon:51.4542,  lat:25.4900,  w:["Kimi Antonelli","mercedes"]},
+    {round:23, gp:"Abu Dhabi Grand Prix",          circuit:"Yas Marina Circuit",                  city:"Abu Dhabi",     country:"United Arab Emirates", date:"2026-12-06", lon:54.6031, lat:24.4672,  w:["Max Verstappen","redbull"]}
+  ];
+  var N = CIRCUITS.length;
+  var CIRCUITS_BY_ROUND = {};
+  CIRCUITS.forEach(function(c){ CIRCUITS_BY_ROUND[c.round] = c; });
+
+  function colorOf(c){ return c.w ? TEAMS[c.w[1]].color : UPCOMING; }
+  function surname(full){ return full.split(" ").slice(-1)[0]; }
+
+  var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function fmtDate(iso){
+    var p = iso.split("-");
+    return MONTHS[parseInt(p[1],10)-1] + " " + parseInt(p[2],10);
+  }
+
+  function haversineKm(lon1,lat1,lon2,lat2){
+    var R = 6371;
+    var toRad = function(d){ return d*Math.PI/180; };
+    var dLat = toRad(lat2-lat1), dLon = toRad(lon2-lon1);
+    var a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)*Math.sin(dLon/2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+  var totalKm = 0;
+  for(var i=0;i<N-1;i++){
+    var a = CIRCUITS[i], b = CIRCUITS[i+1];
+    totalKm += haversineKm(a.lon,a.lat,b.lon,b.lat);
+  }
+
+  /* ---------------- calendar strip + legend ---------------- */
+  var rankList = document.getElementById("rankList");
+  CIRCUITS.forEach(function(c){
+    var row = document.createElement("div");
+    row.className = "rank-row";
+    row.dataset.round = c.round;
+    var sub = c.w ? surname(c.w[0]) + " · " + TEAMS[c.w[1]].name : c.city;
+    row.innerHTML =
+      '<div class="rank-num' + (c.w ? '' : ' up') + '"' + (c.w ? ' style="background:' + colorOf(c) + '"' : '') + '>' + c.round + '</div>' +
+      '<div class="rank-name"><div class="n">' + c.gp + '</div><div class="s"><span class="d">' + fmtDate(c.date) + '</span> · ' + sub + '</div></div>' +
+      '<svg class="rank-track' + (c.w ? ' won' : '') + '" viewBox="0 0 100 100" style="color:' + colorOf(c) + '"><path d="' + TRACKS[c.round] + '"/></svg>';
+    row.addEventListener("click", function(){ goTo(c.round); });
+    rankList.appendChild(row);
+  });
+
+  var done = CIRCUITS.filter(function(c){ return c.w; }).length;
+  document.getElementById("calSub").textContent =
+    N + " rounds · " + done + " run · " + Math.round(totalKm).toLocaleString() + " km great-circle · 5 continents";
+
+  var winsByTeam = {};
+  CIRCUITS.forEach(function(c){
+    if(c.w) winsByTeam[c.w[1]] = (winsByTeam[c.w[1]] || 0) + 1;
+  });
+
+  document.getElementById("legend").innerHTML =
+    Object.keys(winsByTeam).sort(function(x,y){ return winsByTeam[y]-winsByTeam[x]; }).map(function(k){
+      return '<span class="leg-row"><span class="leg-swatch" style="background:' + TEAMS[k].color + '"></span>' + TEAMS[k].name + '</span>';
+    }).join("") +
+    '<span class="leg-row"><span class="leg-line"></span>Route (legs over 1,000 mi labeled)</span>';
+
+  /* ---------------- constructors points panel: ranked bars + line chart ---------------- */
+  var TEAM_IDS = Object.keys(PTS);
+  var FINAL = {};
+  TEAM_IDS.forEach(function(id){ FINAL[id] = PTS[id][NR-1]; });
+  var MAXP = Math.max.apply(null, TEAM_IDS.map(function(id){ return FINAL[id]; }));
+  var ROW = 22;
+  function $(id){ return document.getElementById(id); }
+  function delta(id, r){ return PTS[id][r-1] - (r > 1 ? PTS[id][r-2] : 0); }
+  function cumAt(id, rf){
+    var a = Math.floor(rf), b = Math.min(NR, a + 1), f = rf - a;
+    var va = a ? PTS[id][a-1] : 0, vb = b ? PTS[id][b-1] : 0;
+    return va + (vb - va) * f;
+  }
+  /* a round hands out 101 points (25+18+15+12+10+8+6+4+2+1); a sprint weekend adds 36 more, so 137 */
+  function isSprint(r){
+    return r <= NR && TEAM_IDS.reduce(function(s, id){ return s + delta(id, r); }, 0) === 137;
+  }
+  function winsAt(id, R){
+    return CIRCUITS.filter(function(c){ return c.w && c.round <= R && c.w[1] === id; }).length;
+  }
+
+  $("scorecard").innerHTML =
+    '<div class="name">CONSTRUCTORS POINTS</div>' +
+    '<div class="sub" id="scSub"></div>' +
+    '<div class="tm-head"><i></i><span>Team</span><span>Wins</span><span>Round</span><span>Total</span></div>' +
+    '<div class="tm-list" id="tmList"></div>' +
+    '<div class="chart-cap">Cumulative points by round</div>' +
+    '<svg class="chart" id="chart" role="img" aria-label="Cumulative constructors points by round"></svg>' +
+    '<h3>Race wins by driver</h3><div class="dw-list" id="dwList"></div>';
+
+  var tmList = $("tmList");
+  tmList.style.height = TEAM_IDS.length * ROW + "px";
+  var rows = {};
+  TEAM_IDS.forEach(function(id){
+    var el = document.createElement("div");
+    el.className = "tm" + (TEAMS[id].color ? " lead" : "");
+    el.innerHTML = '<i class="tm-dot"></i><span class="tm-name"></span><span class="tm-w"></span><span class="tm-d"></span><span class="tm-p">0</span><span class="tm-track"><b class="tm-bar"></b></span>';
+    el.querySelector(".tm-dot").style.background = teamColor(id);
+    el.querySelector(".tm-name").textContent = TEAMS[id].name;
+    var bar = el.querySelector(".tm-bar");
+    bar.style.background = teamColor(id);
+    rows[id] = { el:el, w:el.querySelector(".tm-w"), d:el.querySelector(".tm-d"), p:el.querySelector(".tm-p"), bar:bar };
+    tmList.appendChild(el);
+  });
+
+  var CW = 248, CH = 96, CL = 26, CR = 6, CT = 6, CB = 16, CX = 23, CY = 800;
+  function cx(r){ return CL + r / CX * (CW - CL - CR); }
+  function cy(v){ return CT + (1 - v / CY) * (CH - CT - CB); }
+  var chart = d3.select("#chart").attr("viewBox", "0 0 " + CW + " " + CH);
+  var clipRect = chart.append("clipPath").attr("id", "chartClip").append("rect")
+    .attr("x", CL - 2).attr("y", 0).attr("height", CH).attr("width", 0);
+  [0, 400, 800].forEach(function(v){
+    chart.append("line").attr("class", "cg").attr("x1", CL).attr("x2", CW - CR).attr("y1", cy(v)).attr("y2", cy(v));
+    chart.append("text").attr("class", "ct").attr("x", CL - 5).attr("y", cy(v) + 3).attr("text-anchor", "end").text(v);
+  });
+  [5, 10, 15, 20].forEach(function(r){
+    chart.append("text").attr("class", "ct").attr("x", cx(r)).attr("y", CH - 3).attr("text-anchor", "middle").text(r);
+  });
+  var lineGen = d3.line().x(function(p){ return cx(p[0]); }).y(function(p){ return cy(p[1]); });
+  var topIds = TEAM_IDS.filter(function(id){ return TEAMS[id].color; });
+  var lg = chart.append("g").attr("clip-path", "url(#chartClip)");
+  TEAM_IDS.filter(function(id){ return !TEAMS[id].color; }).concat(topIds).forEach(function(id){
+    var pts = [[0, 0]];
+    for(var r = 1; r <= NR; r++) pts.push([r, PTS[id][r-1]]);
+    lg.append("path").attr("d", lineGen(pts)).attr("fill", "none").attr("stroke", teamColor(id))
+      .attr("stroke-width", TEAMS[id].color ? 1.6 : 1).attr("stroke-opacity", TEAMS[id].color ? 1 : 0.5).attr("stroke-linejoin", "round");
+  });
+  var dots = chart.selectAll("circle.cd").data(topIds).enter().append("circle")
+    .attr("class", "cd").attr("r", 2.6).attr("fill", function(id){ return teamColor(id); });
+
+  var scSub = $("scSub"), dwList = $("dwList"), lastDR = -1;
+  function renderDrivers(R){
+    if(R === lastDR) return;
+    lastDR = R;
+    var w = {}, t = {};
+    CIRCUITS.forEach(function(c){
+      if(c.w && c.round <= R){ w[c.w[0]] = (w[c.w[0]] || 0) + 1; t[c.w[0]] = c.w[1]; }
+    });
+    var names = Object.keys(w).sort(function(a, b){ return w[b] - w[a]; });
+    dwList.innerHTML = names.length
+      ? names.map(function(n){ return '<span class="dw"><i style="background:' + teamColor(t[n]) + '"></i>' + n.split(" ").slice(-1)[0] + ' <b>' + w[n] + '</b></span>'; }).join("")
+      : '<span class="dw">None yet</span>';
+  }
+
+  /* rf = rounds completed, fractional while the points tween; dR = round whose points show in the Round column */
+  function drawScore(rf, dR){
+    var R = Math.ceil(rf - 1e-6);
+    var order = TEAM_IDS.map(function(id){ return { id:id, v:cumAt(id, rf) }; })
+      .sort(function(a, b){ return b.v - a.v || FINAL[b.id] - FINAL[a.id]; });
+    order.forEach(function(o, i){
+      var r = rows[o.id], d = dR ? delta(o.id, dR) : 0, w = winsAt(o.id, R);
+      r.el.style.transform = "translateY(" + (i * ROW) + "px)";
+      r.bar.style.width = (o.v / MAXP * 100) + "%";
+      r.p.textContent = Math.round(o.v);
+      r.w.textContent = w || "";
+      r.d.textContent = d ? "+" + d : "";
+    });
+    clipRect.attr("width", cx(rf) - CL + 3);
+    dots.attr("cx", cx(rf)).attr("cy", function(id){ return cy(cumAt(id, rf)); });
+    scSub.textContent = R ? "After round " + R + " of " + N : "Before round 1";
+    renderDrivers(R);
+    drawBars(rf);
+  }
+
+  /* ---------------- full-bleed world map (D3 Natural Earth, no API token) ---------------- */
+  var mapFrame = $("mapFrame");
+  var dock = document.querySelector(".dock");
+  var scorecard = $("scorecard");
+  var svg = d3.select("#globe");
+  var projection = d3.geoNaturalEarth1();
+  var path = d3.geoPath(projection);
+  var W, H;
+  var area = { cx:0, cy:0, w:1 };      /* the whole pane */
+  var K = 6;                            /* zoom when parked on a circuit (more on a narrow screen) */
+  var PHONE = window.matchMedia("(max-width:720px), (max-height:520px)");
+  var cam = { x:0, y:0, w:1 };          /* view centre and width, in projected pixels */
+
+  var gCam = svg.append("g");
+  var sphereSel = gCam.append("path").attr("class", "sphere").datum({ type:"Sphere" });
+  var gratSel = gCam.append("path").attr("class", "graticule").datum(d3.geoGraticule10());
+  var gLand = gCam.append("g");
+  var gRoute = gCam.append("g");
+  var gLegLbl = svg.append("g");
+  var gPoints = svg.append("g");
+
+  var landFeatures = null;
+
+  /* great-circle legs, split at the antimeridian so a Pacific-crossing route
+     doesn't draw as one line stretched across the whole flat map */
+  function splitAtAntimeridian(coords){
+    var parts = [], cur = [coords[0]];
+    for(var k = 1; k < coords.length; k++){
+      if(Math.abs(coords[k][0] - coords[k-1][0]) > 180){
+        parts.push(cur);
+        cur = [];
+      }
+      cur.push(coords[k]);
+    }
+    parts.push(cur);
+    return parts;
+  }
+  var routeLegs = [];
+  for(var li = 0; li < N - 1; li++){
+    var A = CIRCUITS[li], B = CIRCUITS[li+1];
+    var interp = d3.geoInterpolate([A.lon, A.lat], [B.lon, B.lat]);
+    var coords = [];
+    for(var s = 0; s <= 60; s++) coords.push(interp(s / 60));
+    var parts = splitAtAntimeridian(coords);
+    var geometry = parts.length > 1
+      ? { type:"MultiLineString", coordinates: parts }
+      : { type:"LineString", coordinates: parts[0] };
+    routeLegs.push({ type:"Feature", geometry: geometry, li: li, interp: interp, mi: haversineKm(A.lon, A.lat, B.lon, B.lat) * 0.621371 });
+  }
+
+  var routeSel = gRoute.selectAll("path").data(routeLegs).enter().append("path")
+    .attr("class", "route-leg").attr("stroke-opacity", 0);
+
+  /* distance labels on legs longer than 1,000 miles */
+  var legLblSel = gLegLbl.selectAll("text").data(routeLegs.filter(function(d){ return d.mi > 1000; })).enter().append("text")
+    .attr("class", "leg-label").attr("text-anchor", "middle").attr("dy", "0.35em")
+    .text(function(d){ return Math.round(d.mi).toLocaleString() + " mi"; });
+
+  var pointData = CIRCUITS.map(function(c){ return { c:c, coords:[c.lon, c.lat], pos:[0, 0], sx:0, sy:0 }; });
+  var pointByRound = {};
+  pointData.forEach(function(d){ pointByRound[d.c.round] = d; });
+  var pointSel = gPoints.selectAll("g.pt").data(pointData).enter().append("g").attr("class", "pt");
+  pointSel.append("circle").attr("class", "pt-glow").attr("r", 8);
+  pointSel.append("circle").attr("class", "pt-core").attr("r", 3.6);
+  pointSel.append("text").attr("class", "pt-label").attr("dy", -7).attr("text-anchor", "middle").text(function(d){ return d.c.round; });
+
+  function worldCam(){ return { x:area.cx, y:area.cy, w:area.w }; }
+  function roundCam(r){ var d = pointByRound[r]; return { x:d.pos[0], y:d.pos[1], w:area.w / (area.w < 600 ? 10 : K) }; }
+
+  /* map content scales with the camera; points and labels stay screen-sized and are positioned by hand */
+  function applyCam(){
+    var k = area.w / cam.w, tx = area.cx - k * cam.x, ty = area.cy - k * cam.y;
+    gCam.attr("transform", "translate(" + tx + "," + ty + ") scale(" + k + ")");
+    sphereSel.attr("stroke-width", 1 / k);
+    gratSel.attr("stroke-width", 0.5 / k);
+    gLand.attr("stroke-width", 0.5 / k);
+    gRoute.attr("stroke-width", 1.3 / k).attr("stroke-dasharray", (2 / k) + " " + (3 / k));
+    pointSel.attr("transform", function(d){
+      d.sx = tx + k * d.pos[0]; d.sy = ty + k * d.pos[1];
+      return "translate(" + d.sx + "," + d.sy + ")";
+    });
+    legLblSel.attr("x", function(d){ return tx + k * d.lx; }).attr("y", function(d){ return ty + k * d.ly; });
+  }
+  function snapCam(){
+    var t = atWorld ? worldCam() : roundCam(focusRound);
+    cam.x = t.x; cam.y = t.y; cam.w = t.w;
+    applyCam();
+  }
+
+  /* the world is fitted to the whole pane; panels float on top of it */
+  function layout(){
+    var r = mapFrame.getBoundingClientRect();
+    if(r.width < 50 || r.height < 50) return;
+    W = r.width; H = r.height;
+    svg.attr("viewBox", "0 0 " + W + " " + H);
+    var margin = Math.min(W, H) * 0.015;
+    $("popBars").style.bottom = (PHONE.matches ? 10 : dock.offsetHeight + 34) + "px";
+    scorecard.style.maxHeight = (PHONE.matches ? H - $("raceCard").getBoundingClientRect().bottom - 20 : H - dock.offsetHeight - 52) + "px";
+    projection.fitExtent([[margin, margin], [W - margin, H - margin]], { type:"Sphere" });
+    area = { cx:W / 2, cy:H / 2, w:W };
+    redraw();
+  }
+  function redraw(){
+    sphereSel.attr("d", path);
+    gratSel.attr("d", path);
+    if(landFeatures) gLand.selectAll("path").attr("d", path);
+    routeSel.attr("d", path);
+    pointData.forEach(function(d){ d.pos = projection(d.coords); });
+    /* leg labels: first spot along the arc (middle outward, then nudged up/down) clear of points and other labels */
+    var placed = [];
+    legLblSel.each(function(d){
+      var cands = [];
+      [0, -14, 14, -26, 26].forEach(function(dy){
+        [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75, 0.2, 0.8].forEach(function(t){
+          var q = projection(d.interp(t)); cands.push([q[0], q[1] + dy]);
+        });
+      });
+      var p = cands.filter(function(c){
+        return !pointData.some(function(q){ return Math.abs(q.pos[0] - c[0]) < 28 && Math.abs(q.pos[1] - c[1]) < 10; }) &&
+               !placed.some(function(q){ return Math.abs(q[0] - c[0]) < 46 && Math.abs(q[1] - c[1]) < 11; });
+      })[0] || cands[0];
+      placed.push(p);
+      d.lx = p[0]; d.ly = p[1];
+    });
+    if(flying) applyCam(); else snapCam();
+  }
+
+  fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-" + (Math.min(innerWidth, innerHeight) < 600 ? "110m" : "50m") + ".json")
+    .then(function(r){ return r.json(); })
+    .then(function(topo){
+      landFeatures = topojson.feature(topo, topo.objects.countries).features;
+      gLand.selectAll("path").data(landFeatures).enter().append("path").attr("class", "land");
+      redraw();
+    });
+
+  /* ---------------- playback clock: only advances while not paused, so a pause freezes every tween ---------------- */
+  var clk = { t:0, last:null, paused:false, tasks:[] };
+  var REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function frame(now){
+    if(clk.last !== null && !clk.paused) clk.t += Math.min(now - clk.last, 100);
+    clk.last = now;
+    clk.tasks.slice().forEach(function(k){
+      var ix = clk.tasks.indexOf(k);
+      if(ix < 0) return;
+      var p = k.d ? Math.min(1, (clk.t - k.s) / k.d) : 1;
+      if(k.f) k.f(p);
+      if(p >= 1){ clk.tasks.splice(clk.tasks.indexOf(k), 1); k.r(); }
+    });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  function tween(ms, f){ return new Promise(function(res){ clk.tasks.push({ s:clk.t, d:ms, f:f, r:res }); }); }
+  var ease = d3.easeCubicInOut;
+
+  var flying = 0;
+  function flight(target, minMs, maxMs){
+    var i = d3.interpolateZoom([cam.x, cam.y, cam.w], [target.x, target.y, target.w]);
+    return { i:i, dur: REDUCED ? 1 : Math.max(minMs, Math.min(maxMs, i.duration)) };
+  }
+  function runFlight(f, extra){
+    flying++;
+    return tween(f.dur, function(p){
+      var v = f.i(ease(p));
+      cam.x = v[0]; cam.y = v[1]; cam.w = v[2];
+      applyCam();
+      if(extra) extra(p);
+    }).then(function(){ flying = Math.max(0, flying - 1); });
+  }
+
+  /* ---------------- season state: how many rounds have been revealed ---------------- */
+  var cur = NR, mode = "idle", played = false, atWorld = true, focusRound = 0, gen = 0, tourGen = -1;
+  function shown(c){ return !!c.w && c.round <= cur; }
+  function legAlpha(li){ return li + 2 <= cur ? 0.5 : (cur >= NR ? 0.2 : 0); }
+  function setLeg(li, a){
+    routeSel.filter(function(d){ return d.li === li; }).attr("stroke-opacity", a);
+    legLblSel.filter(function(d){ return d.li === li; }).attr("opacity", Math.min(1, a * 2));
+  }
+
+  function applyState(r, noScore){
+    cur = r;
+    pointSel.each(function(d){
+      var on = shown(d.c), g = d3.select(this);
+      g.selectAll(".pt-glow, .pt-core").classed("up", !on).attr("fill", on ? colorOf(d.c) : UPCOMING);
+    });
+    routeSel.attr("stroke-opacity", function(d){ return legAlpha(d.li); });
+    legLblSel.attr("opacity", function(d){ return legAlpha(d.li) ? 1 : 0; });
+    if(!noScore) drawScore(r, r);
+    renderStrip();
+  }
+  function focusPoint(r){
+    pointSel.each(function(d){
+      var on = d.c.round === r, g = d3.select(this);
+      g.select(".pt-glow").attr("r", on ? 15 : 8);
+      g.select(".pt-core").attr("r", on ? 5.6 : 3.6);
+    });
+  }
+
+  /* ---------------- race card, winner strip, calendar highlight ---------------- */
+  var cells = {};
+  CIRCUITS.forEach(function(c){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "cell";
+    b.setAttribute("aria-label", "Round " + c.round + ", " + c.gp);
+    b.addEventListener("click", function(){ goTo(c.round); });
+    $("rcStrip").appendChild(b);
+    cells[c.round] = b;
+  });
+  function renderStrip(){
+    CIRCUITS.forEach(function(c){
+      cells[c.round].style.background = shown(c) ? colorOf(c) : "";
+      cells[c.round].classList.toggle("sel", c.round === focusRound);
+    });
+  }
+  /* ---------------- pop-ups: the current race (anchored to its circuit) and the championship leaders ---------------- */
+  var popRace = $("popRace");
+  var popBars = $("popBars"), BAR_N = 5, BAR_ROW = 15;
+  var barRows = {};
+  TEAM_IDS.forEach(function(id){
+    var el = document.createElement("div");
+    el.className = "pb-row"; el.style.opacity = 0;
+    el.innerHTML = '<span class="pb-name"></span><span class="pb-bar"><i></i></span><span class="pb-val">0</span>';
+    el.querySelector(".pb-name").textContent = TEAMS[id].name;
+    el.querySelector("i").style.background = teamColor(id);
+    $("pbRows").appendChild(el);
+    barRows[id] = { el:el, fill:el.querySelector("i"), val:el.querySelector(".pb-val") };
+  });
+  /* rf = rounds completed (fractional while the points tween) */
+  function drawBars(rf){
+    var v = {};
+    TEAM_IDS.forEach(function(id){ v[id] = cumAt(id, rf); });
+    TEAM_IDS.slice().sort(function(a, b){ return v[b] - v[a]; }).forEach(function(id, i){
+      var b = barRows[id];
+      b.el.style.transform = "translateY(" + Math.min(i, BAR_N) * BAR_ROW + "px)";
+      b.el.style.opacity = i < BAR_N ? 1 : 0;
+      b.fill.style.width = (v[id] / MAXP * 100) + "%";
+      b.val.textContent = Math.round(v[id]);
+    });
+  }
+  function popIn(el){ el.hidden = false; el.classList.remove("out"); void el.offsetWidth; el.classList.add("in"); }
+  function popOut(el){
+    if(el.hidden) return;
+    el.classList.remove("in"); el.classList.add("out");
+    setTimeout(function(){ if(el.classList.contains("out")) el.hidden = true; }, 230);
+  }
+  function hideRace(){ popOut(popRace); }
+  function showCard(r){
+    if(!r){ popOut(popRace); return; }
+    var c = CIRCUITS_BY_ROUND[r], ran = !!c.w && r <= NR, d = pointByRound[r];
+    $("prRound").textContent = "Round " + r + " of " + N + " · " + fmtDate(c.date);
+    $("prTag").hidden = !isSprint(r);
+    $("prGp").textContent = c.gp;
+    $("prCircuit").textContent = c.circuit + ", " + c.city;
+    $("prWin").innerHTML = ran
+      ? '<i style="background:' + colorOf(c) + '"></i><b>' + c.w[0] + '</b><span>' + TEAMS[c.w[1]].name + '</span>'
+      : '<span class="pr-up">Not yet run</span>';
+    $("prPts").textContent = ran ? TEAMS[c.w[1]].name + " +" + delta(c.w[1], r) + " pts this round" : "";
+    $("prTrack").style.color = colorOf(c);
+    $("prTrack").firstElementChild.setAttribute("d", TRACKS[r]);
+
+    /* sit beside the circuit: right of the dot unless the standings panel is in the way, never over the dock */
+    popRace.hidden = false; popRace.classList.remove("in", "out");
+    var stack = W < 560, w = stack ? W - 20 : 324;
+    popRace.style.width = w + "px";
+    var h = popRace.offsetHeight;
+    var barsTop = popBars.hidden ? H - 10 : popBars.getBoundingClientRect().top;
+    var dockTop = Math.min(barsTop, dock.offsetHeight ? dock.getBoundingClientRect().top : H);
+    var lim = scorecard.classList.contains("away") ? W - 20 : scorecard.getBoundingClientRect().left - 10;
+    var right = !stack && d.sx + 30 + w < lim;
+    var top, left;
+    if(stack){
+      left = 10;
+      top = Math.min(d.sy + 28, barsTop - h - 8);
+    } else {
+      left = right ? d.sx + 30 : d.sx - 30 - w;
+      top = Math.max(20, Math.min(d.sy - 44, dockTop - h - 14));
+    }
+    popRace.style.left = left + "px";
+    popRace.style.top = top + "px";
+    popRace.style.setProperty("--ay", (d.sy - top) + "px");
+    popRace.classList.toggle("stack", stack);
+    popRace.classList.toggle("side-r", right);
+    popRace.classList.toggle("side-l", !stack && !right);
+    if(!(PHONE.matches && userOpen)) popIn(popRace);
+
+  }
+
+  function highlightRow(round){
+    document.querySelectorAll(".rank-row").forEach(function(r){
+      r.classList.toggle("hl", Number(r.dataset.round) === Number(round));
+    });
+  }
+  function scrollCal(r){
+    var el = document.querySelector('.rank-row[data-round="' + r + '"]');
+    if(!el) return;
+    var er = el.getBoundingClientRect(), lr = rankList.getBoundingClientRect();
+    rankList.scrollBy({ left: er.left - lr.left - (lr.width - er.width) / 2, behavior: REDUCED ? "auto" : "smooth" });
+  }
+  function pulseAt(r){
+    var d = pointByRound[r];
+    if(!d) return;
+    gPoints.append("circle").attr("class", "pt-ping")
+      .attr("cx", d.sx).attr("cy", d.sy).attr("r", 6).attr("fill", "none")
+      .attr("stroke", colorOf(d.c)).attr("stroke-width", 2)
+      .transition().duration(1000).ease(d3.easeCubicOut).attr("r", 28).attr("stroke-opacity", 0).remove();
+  }
+
+  /* ---------------- tour: fly track to track, reveal the winner, grow the points ---------------- */
+  function cancel(){ ++gen; clk.tasks.length = 0; clk.paused = false; flying = 0; hideTooltip(); }
+
+  function arrive(r){
+    applyState(r, true);
+    focusRound = r;
+    focusPoint(r); showCard(r); highlightRow(r); renderStrip(); scrollCal(r); pulseAt(r);
+  }
+
+  async function runTour(from){
+    cancel();
+    var my = gen;
+    tourGen = my;
+    mode = "playing"; atWorld = false; played = true; userOpen = false;
+    applyState(from - 1);
+    if(from === 1){ focusRound = 0; focusPoint(0); showCard(0); highlightRow(0); renderStrip(); }
+    updateBtn();
+    for(var r = from; r <= NR; r++){
+      var li = r - 2;
+      hideRace();
+      var f = flight(roundCam(r), r === 1 ? 1800 : 1100, 2800);
+      await runFlight(f, li >= 0 ? function(p){ setLeg(li, 0.5 * Math.min(1, p * 1.4)); } : null);
+      if(my !== gen) return;
+      arrive(r);
+      var round = r;
+      await tween(1100, function(p){ drawScore(round - 1 + ease(p), round); });
+      if(my !== gen) return;
+      await tween(2000, null);
+      if(my !== gen) return;
+    }
+    atWorld = true; focusRound = 0; userOpen = false;
+    focusPoint(0); showCard(0); highlightRow(0); renderStrip();
+    await runFlight(flight(worldCam(), 1800, 3000), function(p){
+      routeSel.filter(function(d){ return d.li >= NR - 1; }).attr("stroke-opacity", 0.2 * p);
+      legLblSel.filter(function(d){ return d.li >= NR - 1; }).attr("opacity", p);
+    });
+    if(my !== gen) return;
+    applyState(NR);
+    mode = "idle";
+    updateBtn();
+  }
+
+  function goTo(r){
+    cancel();
+    mode = "paused"; atWorld = false; focusRound = r;
+    applyState(Math.min(r, NR));
+    focusPoint(r); showCard(0); highlightRow(r); scrollCal(r);
+    userOpen = false;
+    updateBtn();
+    var my = gen;
+    runFlight(flight(roundCam(r), 800, 2200)).then(function(){ if(my === gen) showCard(r); });
+  }
+  function toWorld(){
+    cancel();
+    mode = "idle"; atWorld = true; focusRound = 0; userOpen = false;
+    applyState(NR);
+    focusPoint(0); showCard(0); highlightRow(0);
+    updateBtn();
+    runFlight(flight(worldCam(), 900, 2400));
+  }
+
+  var playBtn = $("playBtn"), worldBtn = $("worldBtn"), stBtn = $("stBtn");
+  var userOpen = false;
+  /* the points panel would cover Asia and Australia on the world view, so it only shows while zoomed in or when asked for */
+  function updatePanel(){
+    scorecard.classList.toggle("away", (PHONE.matches || atWorld) && !userOpen);
+    stBtn.hidden = !PHONE.matches && !atWorld;
+    stBtn.setAttribute("aria-pressed", String(userOpen));
+    stBtn.textContent = userOpen ? "Hide standings" : "Standings";
+    popBars.hidden = PHONE.matches && userOpen;
+    /* on a phone the sheet and the race card share the lower half of the screen, so take turns */
+    if(PHONE.matches){
+      if(userOpen) popOut(popRace);
+      else if(focusRound && !flying) showCard(focusRound);
+    }
+  }
+  stBtn.addEventListener("click", function(){ userOpen = !userOpen; updatePanel(); });
+  PHONE.addEventListener("change", function(){ updatePanel(); layout(); });
+  function updateBtn(){
+    playBtn.textContent = mode === "playing" ? "Pause"
+      : mode === "paused" && cur < NR ? "Resume"
+      : played ? "Replay" : "Play season";
+    worldBtn.hidden = atWorld;
+    updatePanel();
+  }
+  playBtn.addEventListener("click", function(){
+    if(mode === "playing"){ clk.paused = true; mode = "paused"; updateBtn(); }
+    else if(mode === "paused" && tourGen === gen){ clk.paused = false; mode = "playing"; updateBtn(); }
+    else if(mode === "paused" && cur > 0 && cur < NR) runTour(cur + 1);
+    else runTour(1);
+  });
+  worldBtn.addEventListener("click", toWorld);
+
+  /* ---------------- hover tooltip ---------------- */
+  var tooltip = $("tooltip");
+  function showTooltip(d, clientX, clientY){
+    var c = d.c;
+    var win = shown(c)
+      ? '<div class="tt-win"><i style="background:' + colorOf(c) + '"></i>Won by ' + c.w[0] + ' · ' + TEAMS[c.w[1]].name + '</div>'
+      : '<div class="tt-win up">Upcoming</div>';
+    tooltip.innerHTML =
+      '<div class="tt-round">Round ' + c.round + ' · ' + fmtDate(c.date) + '</div>' +
+      '<b>' + c.gp + '</b>' +
+      '<div class="tt-sub">' + c.circuit + '</div>' +
+      '<div class="tt-sub">' + c.city + ', ' + c.country + '</div>' + win;
+    tooltip.style.left = clientX + "px";
+    tooltip.style.top = clientY + "px";
+    tooltip.classList.add("show");
+  }
+  function hideTooltip(){ tooltip.classList.remove("show"); }
+  pointSel
+    .on("mousemove", function(event, d){ showTooltip(d, event.clientX, event.clientY); })
+    .on("mouseleave", hideTooltip)
+    .on("click", function(event, d){ goTo(d.c.round); });
+
+  /* ---------------- start ---------------- */
+  layout();
+  document.fonts.ready.then(layout);
+  var layoutQueued = false;
+  var ro = new ResizeObserver(function(){
+    if(layoutQueued) return;
+    layoutQueued = true;
+    requestAnimationFrame(function(){ layoutQueued = false; layout(); });
+  });
+  ro.observe(mapFrame);
+  ro.observe(dock);
+  applyState(NR);
+  showCard(0);
+  updateBtn();
+})();
+</script>
