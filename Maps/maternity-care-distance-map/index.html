@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How far to a delivery room?</title>
+<meta name="description" content="Straight-line distance to the nearest hospital with obstetric services across the lower 48 states.">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f6f7f8;color:#16181b;font:14px/1.5 'Public Sans',sans-serif}
+main{max-width:1440px;margin:0 auto;padding:24px}
+h1{font-size:32px;line-height:1.2;font-weight:500;margin:0 0 8px}
+p{margin:0;color:#4c525a}
+canvas{width:100%;display:block;margin:16px 0}
+#legend{display:flex;flex-wrap:wrap;gap:20px}
+#legend i{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px}
+#source{font-size:12px;margin-top:16px}
+#tip{position:absolute;display:none;pointer-events:none;background:#16181b;color:#fff;padding:8px 12px;font-size:13px;max-width:240px}
+</style>
+</head>
+<body>
+<main>
+<h1>How far to a delivery room?</h1>
+<p>Straight-line miles to the nearest hospital that reports obstetric services, lower 48</p>
+<canvas id="map" width="1280" height="800" role="img" aria-label="Hexagon map of the lower 48: pale near a delivery hospital, wine red where the nearest one is over 60 miles away"></canvas>
+<div id="legend"></div>
+<p id="source">Hospitals: CMS Provider of Services file, Q3 2026, active hospitals reporting obstetric services. Locations: US Census geocoder, or town center where the address did not match (OpenStreetMap). Distances are straight lines, so real drives are longer.</p>
+</main>
+<div id="tip"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script src="data.js"></script>
+<script>
+const BINS=[[30,'#dfe2e5','Under 30 miles'],[60,'#d49aa4','30 to 60 miles'],[1e9,'#8e1f38','More than 60 miles']];
+legend.innerHTML=BINS.map(b=>`<span><i style="background:${b[1]}"></i>${b[2]}</span>`).join('');
+const canvas=document.getElementById('map'),x=canvas.getContext('2d'),R=6,W=Math.sqrt(3)*R;
+const title=s=>s.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+Promise.all([d3.json('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json'),document.fonts.load('500 24px "Public Sans"').catch(()=>0)]).then(([us])=>{
+  const geoms=us.objects.states.geometries.filter(g=>+g.id<60&&g.id!=='02'&&g.id!=='15');
+  const land=topojson.merge(us,geoms);
+  const proj=d3.geoAlbers().fitExtent([[10,10],[1270,790]],land),path=d3.geoPath(proj);
+  const shape=new Path2D(path(land)),cells=[];
+  let far={d:0};
+  for(let j=0,y=R;y<800;j++,y+=1.5*R)for(let px=(j%2)*W/2;px<1280;px+=W){
+    if(!x.isPointInPath(shape,px,y))continue;
+    const g=proj.invert([px,y]);let d=1e9,n;
+    for(const h of HOSPITALS){const k=d3.geoDistance(g,h)*3959;if(k<d){d=k;n=h}}
+    const c={px,y,d,n};cells.push(c);if(d>far.d)far=c;
+    x.beginPath();
+    for(let k=0;k<6;k++){const a=Math.PI/3*k+Math.PI/6;x.lineTo(px+(R-.6)*Math.cos(a),y+(R-.6)*Math.sin(a))}
+    x.fillStyle=BINS.find(b=>d<b[0])[1];x.fill();
+  }
+  x.strokeStyle='#f6f7f8';x.lineWidth=1;x.stroke(new Path2D(path(topojson.mesh(us,us.objects.states,(a,b)=>a!==b&&geoms.includes(a)))));
+  // signature: the one line from the farthest cell to its nearest delivery room
+  const a=[far.px,far.y],b=proj(far.n);
+  x.lineCap='round';
+  for(const[c,lw]of[['#f6f7f8',9],['#16181b',3]]){x.strokeStyle=c;x.lineWidth=lw;x.beginPath();x.moveTo(...a);x.lineTo(...b);x.stroke()}
+  for(const[q,f]of[[a,'#16181b'],[b,'#f6f7f8']]){x.beginPath();x.arc(...q,6,0,7);x.fillStyle=f;x.fill();x.lineWidth=3;x.strokeStyle='#16181b';x.stroke()}
+  const t=`Farthest spot: ${Math.round(far.d)} miles to ${title(far.n[3])}, ${far.n[4]}`;
+  x.font='500 22px "Public Sans",sans-serif';x.lineJoin='round';x.lineWidth=7;x.strokeStyle='#f6f7f8';x.fillStyle='#16181b';
+  const tw=x.measureText(t).width,tx=Math.min(Math.max(a[0]-tw/2,12),1268-tw),ty=a[1]>60?a[1]-18:a[1]+34;
+  x.strokeText(t,tx,ty);x.fillText(t,tx,ty);
+  canvas.onpointermove=e=>{
+    const r=canvas.getBoundingClientRect(),mx=(e.clientX-r.left)*1280/r.width,my=(e.clientY-r.top)*800/r.height;
+    const c=cells.find(c=>Math.hypot(c.px-mx,c.y-my)<R);
+    if(!c){tip.style.display='none';return}
+    tip.style.display='block';tip.style.left=Math.min(e.pageX+12,innerWidth-270)+'px';tip.style.top=e.pageY+12+'px';
+    tip.textContent=`${Math.round(c.d)} miles to ${title(c.n[2])}, ${title(c.n[3])}, ${c.n[4]}`;
+  };
+  canvas.onpointerleave=()=>tip.style.display='none';
+  const share=k=>Math.round(100*cells.filter(c=>c.d>=k).length/cells.length);
+  window.STATS={cells:cells.length,over30:share(30),over60:share(60),far:[Math.round(far.d),far.n]};
+});
+</script>
+</body>
+</html>
